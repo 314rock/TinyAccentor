@@ -1,0 +1,32 @@
+[package]
+name = "tinyaccent"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Ultra-compact, offline Ukrainian contextual lexical stress engine in pure safe Rust/WASM with zero runtime dependencies."
+readme = "README.md"
+keywords = ["ukrainian", "nlp", "tts", "stress", "accentuation"]
+categories = ["text-processing", "wasm", "science"]
+
+[lib]
+name = "tinyaccent"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "tinyaccent-cli"
+path = "src/bin/tinyaccent-cli.rs"
+
+[[bin]]
+name = "tinyaccent-bench"
+path = "src/bin/tinyaccent-bench.rs"
+
+[features]
+default = []
+c-api = []
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
