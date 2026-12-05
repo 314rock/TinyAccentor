@@ -8,7 +8,7 @@ use std::io::{self, BufRead, BufWriter, Write};
 use std::path::PathBuf;
 use tinyaccent::{Accentuator, Options, StressFormat};
 
-const DEFAULT_MODEL: &str = "models/tinyaccent-extended-v2.tacc";
+const DEFAULT_MODEL: &str = "models/tinyaccent-extended-v3.tacc";
 
 fn print_help() {
     println!(

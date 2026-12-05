@@ -1,2 +1,2 @@
-d750e5e136cae857b8285c236657f5d14796ebeaa5016b4950d56ada84c57138  tinyaccent-extended-v2.tacc
+0912d59949308f10bb39be41f3cbfbfc2785f0c7ed670312055093a22e52fa9b  tinyaccent-extended-v3.tacc
 4fb128b1fc64302bad24d38e273d5429e0c1a18e4ccc96f00f7ca7e7efc8bda0  tinyaccent-standard-v2.tacc

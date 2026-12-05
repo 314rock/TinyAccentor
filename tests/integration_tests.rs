@@ -2,9 +2,9 @@ use std::fs;
 use tinyaccent::{Accentuator, DecisionSource, Options, StressFormat};
 
 fn load_extended() -> Accentuator {
-    let bytes = fs::read("models/tinyaccent-extended-v2.tacc")
-        .expect("models/tinyaccent-extended-v2.tacc must exist");
-    Accentuator::from_bytes(&bytes).expect("failed to parse extended v2 bundle")
+    let bytes = fs::read("models/tinyaccent-extended-v3.tacc")
+        .expect("models/tinyaccent-extended-v3.tacc must exist");
+    Accentuator::from_bytes(&bytes).expect("failed to parse extended v3 bundle")
 }
 
 fn load_standard() -> Accentuator {

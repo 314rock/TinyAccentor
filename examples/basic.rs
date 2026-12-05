@@ -7,8 +7,8 @@ use std::fs;
 use tinyaccent::{Accentuator, Options, StressFormat};
 
 fn main() {
-    let model_bytes = fs::read("models/tinyaccent-extended-v2.tacc")
-        .expect("run from repository root so models/tinyaccent-extended-v2.tacc is found");
+    let model_bytes = fs::read("models/tinyaccent-extended-v3.tacc")
+        .expect("run from repository root so models/tinyaccent-extended-v3.tacc is found");
     let acc = Accentuator::from_bytes(&model_bytes).expect("failed to load .tacc bundle");
 
     let sentences = [
