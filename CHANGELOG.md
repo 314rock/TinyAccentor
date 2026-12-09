@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add optional Python bindings for the existing Rust engine. Wheels use separately supplied models and do not bundle weights.
+
 ## 0.3.0
 
 **New default model: `tinyaccent-extended-v3.tacc`** (9.6 MB). Same architecture, file format, runtime and API as 0.2.0, so it is a drop-in replacement.

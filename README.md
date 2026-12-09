@@ -37,9 +37,10 @@ tinyAccent reaches the same word accuracy as AccentUK Light on UNLP 2025 and is 
 ## Quick start
 
 ```bash
-git clone <this-repo> tinyaccent && cd tinyaccent
+git clone https://github.com/314rock/TinyAccentor.git
+cd TinyAccentor
 cargo build --release
-cargo test --release
+cargo test --locked
 ```
 
 ### Command line
@@ -88,6 +89,21 @@ fn main() -> Result<(), String> {
 ```
 
 More in [`examples/`](examples/): `cargo run --release --example basic` and `--example analyze`.
+
+### Python (CPython 3.11+)
+
+Build a wheel from this checkout with Rust and [Maturin](https://www.maturin.rs/),
+then install that wheel. See [the Python guide](bindings/python/README.md) for
+commands and platform notes. Model files are separate and are not downloaded
+by the Python package.
+
+```python
+from tinyaccent import Accentuator
+
+acc = Accentuator("models/tinyaccent-extended-v3.tacc")
+print(acc.accentuate("З вершини гори видно все місто."))
+# З верши́ни гори́ ви́дно все мі́сто.
+```
 
 ## Results
 
