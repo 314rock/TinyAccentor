@@ -19,7 +19,7 @@ tinyAccent places lexical stress in Ukrainian text, including **heteronyms**: wo
 а біля вікна стоїть стіл.                 →  а бі́ля вікна́ стої́ть стіл.
 ```
 
-The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(unsafe_code)]`). There is no Python, PyTorch, ONNX Runtime or any external crate. It is built for TTS front-ends, edge devices, browsers and servers where a multi-hundred-megabyte NLP stack is not an option.
+The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(unsafe_code)]`). The core engine uses only the Rust standard library. It is built for TTS front-ends, edge devices, browsers and servers where a multi-hundred-megabyte NLP stack is not an option.
 
 ## Why tinyAccent
 
@@ -90,20 +90,25 @@ fn main() -> Result<(), String> {
 
 More in [`examples/`](examples/): `cargo run --release --example basic` and `--example analyze`.
 
-### Python (CPython 3.11+)
+### Python
 
-Build a wheel from this checkout with Rust and [Maturin](https://www.maturin.rs/),
-then install that wheel. See [the Python guide](bindings/python/README.md) for
-commands and platform notes. Model files are separate and are not downloaded
-by the Python package.
+Use CPython 3.11+ on Windows x64. Put the wheel and the [Standard v2 model](https://raw.githubusercontent.com/314rock/TinyAccentor/fb205b6b27d07c2c9ef7069a9d08b8fd57d23e2f/models/tinyaccent-standard-v2.tacc) in the same directory and run the commands below from there.
+
+```bash
+python -m pip install ./tinyaccent-0.3.0-cp311-abi3-win_amd64.whl
+```
 
 ```python
 from tinyaccent import Accentuator
 
-acc = Accentuator("models/tinyaccent-extended-v3.tacc")
+acc = Accentuator("tinyaccent-standard-v2.tacc")
 print(acc.accentuate("З вершини гори видно все місто."))
 # З верши́ни гори́ ви́дно все мі́сто.
 ```
+
+To use a newer compatible model, pass its filename to `Accentuator` without reinstalling the wheel.
+
+See the [Python build guide](bindings/python/README.md#build-and-install) to build a wheel.
 
 ## Results
 
