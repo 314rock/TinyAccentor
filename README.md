@@ -94,6 +94,8 @@ More in [`examples/`](examples/): `cargo run --release --example basic` and `--e
 
 Download the wheel for Linux (x64 or ARM64), Windows x64, or macOS ARM64 from the [v0.3.0 release](https://github.com/314rock/TinyAccentor/releases/tag/v0.3.0).
 
+For Windows ARM64 (Snapdragon), use ARM64 CPython 3.11+. The `win_arm64` wheel is available as the `tinyaccent-windows-arm64` artifact from successful [Python wheels CI runs](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml).
+
 Use CPython 3.11+ on Windows x64 for the example below. Put the wheel and the [Standard v2 model](https://raw.githubusercontent.com/314rock/TinyAccentor/fb205b6b27d07c2c9ef7069a9d08b8fd57d23e2f/models/tinyaccent-standard-v2.tacc) in the same directory and run the commands below from there.
 
 ```bash
