@@ -1,0 +1,14 @@
+[package]
+name = "tinyaccent-python"
+version = "0.3.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "tinyaccent_py"
+crate-type = ["cdylib"]
+
+[dependencies]
+tinyaccent_core = { package = "tinyaccent", path = "../.." }
+pyo3 = { version = "=0.27.2", features = ["extension-module", "abi3-py311"] }
