@@ -28,7 +28,7 @@ building or installing an existing wheel, not installing from PyPI.
 from pathlib import Path
 from tinyaccent import Accentuator
 
-acc = Accentuator(Path("models/tinyaccent-extended-v3.tacc"))
+acc = Accentuator(Path("models/tinyaccent-extended-v4.tacc"))
 print(acc.accentuate("Високі гори вкриті білим снігом."))
 print(acc.accentuate("З вершини гори видно все місто.", format="plus-after"))
 ```

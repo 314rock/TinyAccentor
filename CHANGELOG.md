@@ -1,8 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- Add optional Python bindings for the existing Rust engine. Wheels use separately supplied models and do not bundle weights.
+**New models: `tinyaccent-extended-v4.tacc` (default, 9.6 MB) and `tinyaccent-standard-v3.tacc` (8.4 MB).** Same architecture, binary `.tacc` format, Rust/C/WASM API, and Python API as 0.3.0 — drop-in replacement (existing `v0.3.0` Python wheels load both new models without reinstalling).
+
+- Expanded training corpora and added a custom synthetic dataset focused on rare context-dependent Ukrainian heteronyms, with zero benchmark leakage.
+- **`tinyaccent-extended-v4.tacc`** (default everywhere, including Python quick start):
+  - UNLP 2025: word accuracy 95.92% → **96.55%** (`+60` net words, `p < 10⁻⁶`), heteronym accuracy 81.13% → **86.07%** (`+61` net heteronyms, `p < 10⁻⁶`), heteronym macro-F1 59.46% → **72.38%** (`+12.92 pp`), Custom hard heteronyms 58.42% → **71.53%** (`+13.11 pp`), sentence EM 67.06% → **72.81%**.
+  - Surpasses AccentUK Light across UNLP 2025 all words (`p = 0.012`), UNLP 2025 heteronyms (`p = 0.021`), macro-F1, sentence EM, and all three UNLP subsets (Wikipedia, PLUG, Custom), while remaining significantly ahead on both audiobook benchmarks (`96.31%` blind, `97.86%` Mykyta dev).
+  - Blind audiobook heteronym accuracy improves 94.09% → **95.16%**; sentence EM 83.73% → **83.95%**.
+- **`tinyaccent-standard-v3.tacc`** (open-lexicon edition without ULIF/UberText):
+  - Rebuilt open multi-domain fast-path lexicon (`61,439` entries) and trained with the expanded data and custom synthetic heteronym dataset.
+  - UNLP 2025: word accuracy 94.34% → **94.83%** (`p = 0.0002`), heteronym accuracy 77.81% → **81.21%** (`p = 0.00001`), heteronym macro-F1 56.99% → **65.59%**, Custom heteronyms 58.42% → **67.82%**, sentence EM 57.99% → **62.38%**.
+  - Blind audiobook: word accuracy 95.25% → **95.66%** (`p = 0.033`), heteronyms 91.40% → **93.55%**.
+- Includes the optional Python bindings and cross-platform wheel CI (Linux x64, Windows x64/ARM64, macOS ARM64) bumped to `0.4.0`.
+- Removed `tinyaccent-extended-v3.tacc` and `tinyaccent-standard-v2.tacc` from `main`. They remain available at tag `v0.3.0`.
 
 ## 0.3.0
 

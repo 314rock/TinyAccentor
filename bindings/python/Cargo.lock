@@ -154,11 +154,11 @@ checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
 name = "tinyaccent"
-version = "0.3.0"
+version = "0.4.0"
 
 [[package]]
 name = "tinyaccent-python"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "pyo3",
  "tinyaccent",

@@ -10,7 +10,7 @@ import os
 from tinyaccent import Accentuator
 
 MODELS = Path(__file__).resolve().parents[3] / "models"
-FILES = ("tinyaccent-extended-v3.tacc", "tinyaccent-standard-v2.tacc")
+FILES = ("tinyaccent-extended-v4.tacc", "tinyaccent-standard-v3.tacc")
 FORMATS = ("acute", "plus-after", "plus-before", "ipa")
 MOUNTAINS = "Високі гори вкриті білим снігом."
 SUMMIT = "З вершини гори видно все місто."
