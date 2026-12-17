@@ -49,7 +49,7 @@ cd TinyAccentor
 
 # Default: portable pure safe Rust (#![forbid(unsafe_code)], K3 block-dequant)
 cargo build --release --locked
-cargo test --release --locked
+cargo test --locked
 
 # Recommended for CLI / native servers: SIMD K5 (AVX2+FMA / ARM64 NEON, exact parity)
 cargo build --release --locked --features simd

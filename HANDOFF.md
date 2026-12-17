@@ -20,8 +20,8 @@ sha256sum -c models/SHA256SUMS.txt            # Linux / macOS
 # Build (no crates are downloaded) and test
 cargo build --release --locked                  # portable pure safe Rust (K3)
 cargo build --release --locked --features simd  # recommended accelerated build (K5: AVX2+FMA / ARM64 NEON)
-cargo test --release --locked                   # 10 tests (safe)
-cargo test --release --locked --features simd   # 10 tests (SIMD)
+cargo test --locked                             # 10 tests (safe)
+cargo test --locked --features simd             # 10 tests (SIMD)
 
 # Exact INT8 prediction parity against the reference implementation
 ./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl

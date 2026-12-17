@@ -69,8 +69,8 @@ jobs:
           fi
       - name: Verify safe Rust, SIMD (AVX2 / ARM64 NEON), and INT8 parity
         run: |
-          cargo test --release --locked
-          cargo test --release --locked --features simd
+          CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test --locked
+          CARGO_PROFILE_DEV_OPT_LEVEL=3 cargo test --locked --features simd
           cargo build --release --locked --features simd --bin tinyaccent-bench
           ./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl
           ./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v4.tacc fixtures/stage3_extended_v4_parity_500.jsonl
