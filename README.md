@@ -2,9 +2,9 @@
 
 # tinyAccent
 
-**Context-aware Ukrainian word stress in under 10 MB, written in pure safe Rust.**
+**A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by pure safe Rust.**
 
-`9.6 MB model` · `~52 MB RAM` · `~15–18 ms per sentence on CPU` · `0 runtime dependencies` · `Native · Python · C FFI · WebAssembly`
+`9.6 MiB model` · `~52 MiB RAM` · `~15–18 ms per sentence on CPU` · `0 runtime dependencies` · `Native · Python · C FFI · WebAssembly`
 
 </div>
 
@@ -25,16 +25,18 @@ The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(un
 
 | | **tinyAccent v0.4** | AccentUK Light |
 |---|---:|---:|
-| Model size | **9.6 MB** | 483.7 MB |
-| Peak RAM | **52 MB** | 1,903 MB |
+| Model size | **9.6 MiB** | 483.7 MiB |
+| Peak RAM | **52.1 MiB** | 1,903 MiB |
 | p50 latency (CPU, per sentence) | **15–18 ms** | 106 ms |
 | Runtime | Rust `std` only | Python + CTranslate2 + spaCy |
 | UNLP 2025 word accuracy | **96.55%** *(p = 0.012)* | 96.09% |
-| UNLP 2025 heteronym accuracy / macro-F1 | **86.07% / 72.38%** *(p = 0.021)* | 83.81% / 69.99% |
+| UNLP 2025 heteronym accuracy | **86.07%** *(p = 0.021)* | 83.81% |
+| UNLP 2025 heteronym macro-F1 | **72.38%** | 69.99% |
+| UNLP 2025 Custom heteronyms | **71.53%** | 70.05% |
 | UNLP 2025 sentence exact match | **72.81%** | 70.57% |
 | Audiobook word accuracy (2 test sets) | **96.31% / 97.86%** *(p < 0.001)* | 95.20% / 96.14% |
 
-tinyAccent v0.4 outperforms AccentUK Light across **UNLP 2025** (all words, heteronyms, macro-F1, and sentence exact match) and both held-out audiobook benchmarks, with a model **50× smaller** and **37× less memory**.
+tinyAccent v0.4 outperforms AccentUK Light across **UNLP 2025** (all words, heteronyms, macro-F1, Custom heteronyms, and sentence exact match) and both held-out audiobook benchmarks, with a model **50× smaller** and **~37× less memory**.
 
 ## Quick start
 
@@ -131,8 +133,8 @@ Head-to-head with AccentUK Light (exact paired McNemar test, words won / lost):
 | Benchmark | All words | Heteronyms |
 |---|---|---|
 | UNLP 2025 | **+170 / −126, p = 0.012** | **+83 / −55, p = 0.021** |
-| Blind audiobook | **+108 / −60, p = 0.0003** | +4 / −6, p = 0.75 (tie) |
-| Mykyta dev | **+100 / −26, p < 10⁻⁶** | +3 / −1, p = 0.63 (tie) |
+| Blind audiobook | **+108 / −60, p = 0.0003** | +4 / −6, p = 0.754 (not statistically significant) |
+| Mykyta dev | **+100 / −26, p < 10⁻⁶** | +3 / −1, p = 0.625 (not statistically significant) |
 
 Full tables, `Standard v3`, other systems, per-source breakdowns, latency percentiles and reproduction steps: **[BENCHMARKS.md](BENCHMARKS.md)**.
 
@@ -140,19 +142,19 @@ Full tables, `Standard v3`, other systems, per-source breakdowns, latency percen
 
 ```text
 text ─▶ Stage 0  Tokenizer & normalizer      keeps punctuation, case, manual stress (за́мок / за+мок)
-     ─▶ Stage 1  Compressed lexicons         76.3K fast-path words · 44.5K homographs with candidate masks
+     ─▶ Stage 1  Compressed lexicons         76.3K fast-path words · 44.6K homographs with candidate masks
      ─▶ Stage 2  Character CNN (INT8)        stress for out-of-vocabulary words
      ─▶ Stage 3  8-layer Transformer (INT8)  6.45M params, picks the reading of each homograph in context
 ```
 
-Stage 3 runs only for sentences that contain a homograph. Training combines natural Ukrainian corpora with a custom synthetic dataset targeting rare context-dependent heteronyms, strictly filtered against all evaluation benchmarks. Details: **[MODEL_CARD.md](MODEL_CARD.md)**.
+Stage 3 runs only for sentences that contain a homograph. Training combines natural Ukrainian corpora with a custom specialized dataset of 37,607 sentences covering 1,924 heteronym wordforms, strictly filtered against all evaluation benchmarks. Details: **[MODEL_CARD.md](MODEL_CARD.md)**.
 
 ## Models
 
 | File | Size | Use it when |
 |---|---:|---|
-| `models/tinyaccent-extended-v4.tacc` | 9.6 MB | **Default.** Highest accuracy (UNLP 2025: **96.55%** word / **86.07%** heteronym / **72.38%** macro-F1). Check [the notice](THIRD_PARTY_NOTICES.md) before redistributing. |
-| `models/tinyaccent-standard-v3.tacc` | 8.4 MB | Open-lexicon edition built without ULIF or UberText resources (UNLP 2025: **94.83%** word / **81.21%** heteronym / **65.59%** macro-F1). |
+| [`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc) | 9.6 MiB | **Default.** Highest accuracy (UNLP 2025: **96.55%** word / **86.07%** heteronym / **72.38%** macro-F1). Check [the notice](THIRD_PARTY_NOTICES.md) before redistributing. |
+| [`models/tinyaccent-standard-v3.tacc`](models/tinyaccent-standard-v3.tacc) | 8.4 MiB | Open-lexicon edition built without ULIF or UberText resources (UNLP 2025: **94.83%** word / **81.21%** heteronym / **65.59%** macro-F1). |
 
 Both models are drop-in compatible with the v0.3.0 / v0.4.0 Rust library, CLI, C FFI, WASM, and Python bindings. Previous `v3`/`v2` models remain archived at tag [`v0.3.0`](https://github.com/314rock/TinyAccentor/releases/tag/v0.3.0).
 

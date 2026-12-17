@@ -18,15 +18,15 @@ All training data (including synthetic heteronym examples) was filtered against 
 
 | System | Size | Peak RAM | p50 | Word | Unambig. | Heteronym | Het. macro-F1 | OOV | Sent. EM |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **tinyAccent Extended v4** | 9.6 MB | 52.1 MB | 17.8 ms | **96.55%** | 98.13% | **86.07%** | **72.38%** | **91.93%** | **72.81%** |
-| tinyAccent Extended v3 (v0.3) | 9.6 MB | 52.2 MB | 16.6 ms | 95.92% | **98.14%** | 81.13% | 59.46% | 91.85% | 67.06% |
-| tinyAccent Extended v2 (v0.2) | 9.6 MB | 51.0 MB | 14.4 ms | 95.78% | 98.09% | 80.40% | 57.99% | 91.47% | 66.47% |
-| **tinyAccent Standard v3** | **8.4 MB** | **47.0 MB** | **13.3 ms** | 94.83% | 96.87% | 81.21% | 65.59% | 85.93% | 62.38% |
-| tinyAccent Standard v2 (v0.2) | 8.4 MB | 47.2 MB | 13.5 ms | 94.34% | 96.82% | 77.81% | 56.99% | 86.47% | 57.99% |
-| AccentUK Light | 483.7 MB | 1,903 MB | 106.5 ms | 96.09% | 97.93% | 83.81% | 69.99% | 91.16% | 70.57% |
-| ukrainian-word-stress (Stanza) | 717.6 MB | 1,445 MB | 85.2 ms | 88.70% | 92.15% | 65.75% | 52.11% | 69.49% | 41.62% |
-| stressifier (ByT5) | 1,143.1 MB | 1,752 MB | 456.8 ms | 85.42% | 89.54% | 57.98% | 40.27% | 78.17% | 26.32% |
-| theodotus Transformer | 40.5 MB | 225 MB | 24.3 ms | 83.51% | 89.16% | 45.91% | 35.22% | 69.33% | 27.10% |
+| **tinyAccent Extended v4** | 9.6 MiB | 52.1 MiB | 17.8 ms | **96.55%** | 98.13% | **86.07%** | **72.38%** | **91.93%** | **72.81%** |
+| tinyAccent Extended v3 (v0.3) | 9.6 MiB | 52.2 MiB | 16.6 ms | 95.92% | **98.14%** | 81.13% | 59.46% | 91.85% | 67.06% |
+| tinyAccent Extended v2 (v0.2) | 9.6 MiB | 51.0 MiB | 14.4 ms | 95.78% | 98.09% | 80.40% | 57.99% | 91.47% | 66.47% |
+| **tinyAccent Standard v3** | **8.4 MiB** | **47.0 MiB** | **13.3 ms** | 94.83% | 96.87% | 81.21% | 65.59% | 85.93% | 62.38% |
+| tinyAccent Standard v2 (v0.2) | 8.4 MiB | 47.2 MiB | 13.5 ms | 94.34% | 96.82% | 77.81% | 56.99% | 86.47% | 57.99% |
+| AccentUK Light | 483.7 MiB | 1,903 MiB | 106.5 ms | 96.09% | 97.93% | 83.81% | 69.99% | 91.16% | 70.57% |
+| ukrainian-word-stress (Stanza) | 717.6 MiB | 1,445 MiB | 85.2 ms | 88.70% | 92.15% | 65.75% | 52.11% | 69.49% | 41.62% |
+| stressifier (ByT5) | 1,143.1 MiB | 1,752 MiB | 456.8 ms | 85.42% | 89.54% | 57.98% | 40.27% | 78.17% | 26.32% |
+| theodotus Transformer | 40.5 MiB | 225 MiB | 24.3 ms | 83.51% | 89.16% | 45.91% | 35.22% | 69.33% | 27.10% |
 
 95% confidence intervals (10,000 sentence-level bootstrap resamples):
 - **Extended v4:** word `[96.15, 96.93]`, heteronym `[84.05, 88.00]`.
@@ -101,7 +101,7 @@ Single-threaded CPU, one sentence per call, `tinyaccent-extended-v4.tacc`, full 
 | Blind audiobook (916 sentences) | 19.1 ms | 18.4 ms | 40.5 ms | 51.0 ms |
 | UNLP 2025 (1,026 sentences, longer) | 25.1 ms | 17.8 ms | 72.9 ms | 111.3 ms |
 
-Peak RAM: **52.1 MB** for Extended v4 and **47.0 MB** for Standard v3 (measured over the full UNLP 2025 run). Model file sizes: `10,061,086` bytes (9.6 MiB) for Extended v4 and `8,763,777` bytes (8.4 MiB) for Standard v3. Standard v3 p50 latency: 10.5–13.3 ms per sentence. Latency depends on hardware; these figures are from a desktop x86-64 CPU.
+Peak RAM: **52.1 MiB** for Extended v4 and **47.0 MiB** for Standard v3 (measured over the full UNLP 2025 run). Model file sizes: `10,061,086` bytes (9.6 MiB) for Extended v4 and `8,763,777` bytes (8.4 MiB) for Standard v3. Standard v3 p50 latency: 10.5–13.3 ms per sentence. Latency depends on hardware; these figures are from a desktop x86-64 CPU.
 
 ## Reproduce
 

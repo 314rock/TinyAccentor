@@ -69,7 +69,7 @@ Fetch the `.tacc` file as bytes in the browser and pass them to `Accentuator::fr
 
 ## 5. Which model?
 
-- **`models/tinyaccent-extended-v4.tacc`** (9.6 MB): **default** and highest accuracy across all benchmarks. Read the lexicon notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before redistributing.
-- **`models/tinyaccent-standard-v3.tacc`** (8.4 MB): open-lexicon edition built without ULIF or UberText resources.
+- **[`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc)** (9.6 MiB): **default** and highest accuracy across all benchmarks. Read the lexicon notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before redistributing.
+- **[`models/tinyaccent-standard-v3.tacc`](models/tinyaccent-standard-v3.tacc)** (8.4 MiB): open-lexicon edition built without ULIF or UberText resources.
 
 Both models use the same binary format and API, so you can swap them (or upgrade from v0.3.0) by changing the model file path alone.

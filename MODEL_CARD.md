@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Model** | `models/tinyaccent-extended-v4.tacc` |
+| **Model** | [`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc) |
 | **Version** | 0.4.0 |
 | **Task** | Ukrainian lexical stress placement, including context-dependent heteronyms |
 | **Size** | 10,061,086 bytes (9.6 MiB), single file, INT8 |
@@ -26,16 +26,16 @@ Unchanged from v0.3.0 — drop-in compatible with existing Rust, C FFI, WebAssem
 | Stage | Component | Size |
 |---|---|---:|
 | 0 | Non-destructive tokenizer and normalizer. Preserves punctuation, case and user-supplied stress marks; handles apostrophes and hyphenated compounds | code |
-| 1 | Front-coded lexicons: 76,309 unambiguous and fast-path entries; 44,557 homographs with candidate-vowel masks and frequency priors | 1.0 MB |
-| 2 | Character CNN (INT8) for out-of-vocabulary words | ~2.0 MB |
-| 3 | `ctx_tx_8l_mt`: 8-layer Transformer encoder, 6.45M parameters, INT8. Inputs: subword, affix, orthographic shape and vowel-centred character windows. A pointer head scores every vowel | 6.4 MB |
+| 1 | Front-coded lexicons: 76,309 unambiguous and fast-path entries; 44,557 homographs with candidate-vowel masks and frequency priors | 1.0 MiB |
+| 2 | Character CNN (INT8) for out-of-vocabulary words | 2.0 MiB |
+| 3 | `ctx_tx_8l_mt`: 8-layer Transformer encoder, 6.45M parameters, INT8. Inputs: subword, affix, orthographic shape and vowel-centred character windows. A pointer head scores every vowel | 6.6 MiB |
 
 **Routing.** Words with manual stress are never changed. Monosyllables are skipped. Unambiguous words come from the lexicon. Homographs are resolved by Stage 3, restricted to their valid candidate vowels. Remaining words go to Stage 2.
 
 ## Training overview
 
 - **Natural corpora.** Multi-domain Ukrainian text covering Wikipedia, fiction, news/social/legal prose, official parliamentary text, and human-narrated audiobooks (gold aligned stress), rebuilt with cleaned dictionaries and labels.
-- **Custom synthetic heteronym dataset.** To address rare and low-frequency contextual heteronym readings that appear seldom in natural corpora, v0.4 adds a custom synthetic dataset focused specifically on verified Ukrainian heteronym pairs and their minority readings.
+- **Custom synthetic heteronym dataset.** To address rare and low-frequency contextual heteronym readings that appear seldom in natural corpora, v0.4 adds a custom specialized dataset of 37,607 sentences covering 1,924 verified Ukrainian heteronym wordforms.
 - **Leakage control.** Every training sentence (natural and synthetic) was filtered against UNLP 2025, the blind audiobook test, and Mykyta dev, with zero exact sentence matches and zero shared word 6-grams allowed. Model checkpoints were selected solely on held-out internal validation splits, never on test benchmarks.
 
 ## Evaluation
@@ -48,7 +48,7 @@ Measured with this repository's release binary. Full details and comparisons (in
 | Blind audiobook (2 unseen narrators) | **96.31%** [95.73, 96.86] | 95.16% | 83.95% |
 | Mykyta dev | **97.86%** [97.43, 98.27] | 93.51% | 90.60% |
 
-Peak RAM is 52.1 MB. p50 latency is 15.1–18.4 ms per sentence on a desktop CPU. INT8 Rust output achieves 100.0000% parity against the reference implementation (5,000/5,000 Stage 2 words; 2,134/2,134 Stage 3 tokens).
+Peak RAM is 52.1 MiB. p50 latency is 15.1–18.4 ms per sentence on a desktop CPU. INT8 Rust output achieves 100.0000% parity against the reference implementation (5,000/5,000 Stage 2 words; 2,134/2,134 Stage 3 tokens).
 
 ## Limitations
 
@@ -58,4 +58,4 @@ Peak RAM is 52.1 MB. p50 latency is 15.1–18.4 ms per sentence on a desktop CPU
 
 ## Provenance and license
 
-Source code is Apache-2.0. The extended lexicon and training corpora carry their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). For an edition built without ULIF or UberText resources, use `models/tinyaccent-standard-v3.tacc` (`8.4 MB`, SHA-256 `50e81abe39520f07dca764b7ecad6d4a61bbd8e74b371d6c73d40a459eeb23f7`).
+Source code is Apache-2.0. The extended lexicon and training corpora carry their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). For an edition built without ULIF or UberText resources, use [`models/tinyaccent-standard-v3.tacc`](models/tinyaccent-standard-v3.tacc) (`8.4 MiB`, SHA-256 `50e81abe39520f07dca764b7ecad6d4a61bbd8e74b371d6c73d40a459eeb23f7`).
