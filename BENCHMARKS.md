@@ -1,6 +1,6 @@
 # Benchmarks
 
-Every tinyAccent number below comes from `target/release/tinyaccent-bench` in this repository, running the shipped INT8 models on CPU. Its predictions are bit-identical to the reference pipeline: 1,026 / 916 / 1,000 sentences on the three test sets. Stage 2 parity on 5,000 words and Stage 3 parity on 2,134 tokens are both 100.0000%.
+Every tinyAccent number below comes from `target/release/tinyaccent-bench` in this repository, running the shipped INT8 models on CPU. Both safe (`K3`) and SIMD (`K5`) modes produce identical predictions to the reference pipeline: 1,026 / 916 / 1,000 sentences on the three test sets (`0 / 2,942` sentence diffs). Stage 2 parity on 5,000 words and Stage 3 parity on 2,134 tokens are both 100.0000%.
 
 ## Test sets
 
@@ -134,7 +134,7 @@ cargo build --release --locked
 # Accelerated SIMD K5 (x86-64 AVX2+FMA / ARM64 NEON)
 cargo build --release --locked --features simd
 
-# Bit-exact INT8 parity against the reference implementation
+# Exact INT8 prediction parity against the reference implementation
 ./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl
 ./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v4.tacc fixtures/stage3_extended_v4_parity_500.jsonl
 # PARITY:  total=5000 cnn_int8_match=5000/5000 (100.0000%) ...

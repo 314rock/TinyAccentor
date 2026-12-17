@@ -17,7 +17,7 @@
   - **`--features simd-w8a7` (experimental opt-in) — `K6`:** x86-64 AVX2 group-32 `W8A7` integer GEMM on Stage 3 layers (`k ≥ 256`), pushing UNLP p50 to `6.65 ms` (Extended v4) / `4.32 ms` (Standard v3) with `2,134/2,134 (100.0000%)` Stage 3 parity.
 - **CLI & Python wheels:**
   - `tinyaccent-cli` and `tinyaccent-bench` drop the raw `.tacc` byte buffer immediately after `from_bytes`.
-  - Python wheels (`0.5.0`) enable `simd` (`K5`) out of the box; CI verifies both safe `K3` and SIMD `K5` (including real ARM64 NEON `parity` / `parity3` on macOS and Windows ARM64) plus WASM SIMD128 compilation.
+  - Python wheels (`0.5.0`) enable `simd` (`K5`) out of the box across all 5 platforms (**Linux x64/ARM64, Windows x64/ARM64, macOS ARM64**); CI verifies both safe `K3` and SIMD `K5` (including real ARM64 NEON `parity` / `parity3` on Linux ARM64, macOS ARM64, and Windows ARM64) plus WASM SIMD128 compilation.
 
 ## 0.4.0
 

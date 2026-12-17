@@ -6,7 +6,7 @@
 | **Version** | 0.5.0 *(model weights unchanged from 0.4.0)* |
 | **Task** | Ukrainian lexical stress placement, including context-dependent heteronyms |
 | **Size** | 10,061,086 bytes (9.6 MiB), single file, INT8 |
-| **Runtime** | Pure safe Rust, no dependencies; native, Python, C FFI, WebAssembly |
+| **Runtime** | Pure safe Rust default (optional SIMD intrinsics), no dependencies; native, Python, C FFI, WebAssembly |
 | **SHA-256** | `349f57498e9027f7180985289b1dea33f953d8a95b97349b99de3ee8e892b783` |
 
 ## Intended use

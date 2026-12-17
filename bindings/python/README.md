@@ -2,10 +2,10 @@
 
 Context-aware Ukrainian lexical stress using the same Rust engine as the CLI.
 The Python crate is separate and enables the `simd` (`K5`) acceleration feature
-(runtime AVX2+FMA on x86-64 and ARM64 NEON on Apple Silicon / Windows ARM64,
-with automatic fallback to portable safe Rust). Rust, C, and WebAssembly
-consumers do not need Python or PyO3. The wheel has no Python runtime
-dependencies. It does not include model weights or download anything.
+(runtime AVX2+FMA on x86-64 and ARM64 NEON on Linux ARM64, Apple Silicon, and
+Windows ARM64, with automatic fallback to portable safe Rust). Rust, C, and
+WebAssembly consumers do not need Python or PyO3. The wheel has no Python
+runtime dependencies. It does not include model weights or download anything.
 
 ## Build and install
 

@@ -2,7 +2,7 @@
 
 # tinyAccent
 
-**A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by pure safe Rust.**
+**A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by pure safe Rust (optional SIMD).**
 
 `9.6 MiB model` · `~18 MiB working set (26.3 MiB peak)` · `~6–8 ms per sentence on CPU (SIMD)` · `0 runtime dependencies` · `Native · Python · C FFI · WebAssembly`
 
@@ -19,7 +19,7 @@ tinyAccent places lexical stress in Ukrainian text, including **heteronyms**: wo
 а біля вікна стоїть стіл.                 →  а бі́ля вікна́ стої́ть стіл.
 ```
 
-The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(unsafe_code)]`). The core engine uses only the Rust standard library. It is built for TTS front-ends, edge devices, browsers and servers where a multi-hundred-megabyte NLP stack is not an option.
+The whole model ships as one INT8 file. The default engine runs in pure safe Rust (`#![forbid(unsafe_code)]`) using only the Rust standard library; optional `--features simd` enables hardware SIMD intrinsics (AVX2+FMA, ARM64 NEON, WASM SIMD128) with automatic safe fallback. It is built for TTS front-ends, edge devices, browsers and servers where a multi-hundred-megabyte NLP stack is not an option.
 
 ## Why tinyAccent
 
@@ -27,7 +27,7 @@ The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(un
 |---|---:|---:|
 | Model size | **9.6 MiB** | 483.7 MiB |
 | Peak RAM (incl. model load) | **26.3 MiB** | 1,903 MiB |
-| Working Set (after dropping `.tacc` buffer) | **18.1–19.1 MiB** | 1,903 MiB |
+| Working Set (after dropping `.tacc` buffer) | **18.1–19.1 MiB** | — |
 | WASM linear memory (`+simd128`) | **21.9 MiB** | — |
 | p50 latency (CPU, per sentence) | **6.5–7.6 ms** *(SIMD)* · **12.1–14.8 ms** *(safe)* | 106 ms |
 | Cold model load | **6.5 ms** | — |
@@ -87,6 +87,7 @@ use tinyaccent::{Accentuator, Options, StressFormat};
 fn main() -> Result<(), String> {
     let bytes = std::fs::read("models/tinyaccent-extended-v4.tacc").map_err(|e| e.to_string())?;
     let acc = Accentuator::from_bytes(&bytes)?; // load once, reuse (Send + Sync)
+    drop(bytes); // release the raw 9.6 MiB .tacc buffer (~18 MiB steady-state working set)
 
     println!("{}", acc.accentuate("Високі гори вкриті білим снігом.", &Options::default()));
 
@@ -104,7 +105,7 @@ More in [`examples/`](examples/): `cargo run --release --example basic` and `--e
 
 ### Python
 
-Download the wheel for Linux (x64 or ARM64), Windows x64, or macOS ARM64 from the [Releases](https://github.com/314rock/TinyAccentor/releases) page (`v0.5.0` wheels include SIMD `K5` acceleration with automatic safe fallback and load the exact same `.tacc` models without re-downloading weights).
+Download the wheel for Linux (x64 or ARM64), Windows (x64 or ARM64), or macOS ARM64 from the [Releases](https://github.com/314rock/TinyAccentor/releases) page (`v0.5.0` wheels include SIMD `K5` acceleration with automatic safe fallback and load the exact same `.tacc` models without re-downloading weights).
 
 For Windows ARM64 (Snapdragon), use ARM64 CPython 3.11+. The `win_arm64` wheel is available on the Releases page and as the `tinyaccent-windows-arm64` artifact from successful [Python wheels CI runs](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml).
 
@@ -128,7 +129,7 @@ See the [Python build guide](bindings/python/README.md#build-and-install) to bui
 
 ## Results
 
-All numbers come from the **release binary in this repository** running the shipped INT8 model (`tinyaccent-extended-v4.tacc`) on CPU. Both safe Rust (`K3`) and SIMD (`K5`) produce bit-identical predictions (`0 / 2,942` sentence differences vs v0.4.0). No benchmark text was used for training, model selection or threshold tuning.
+All numbers come from the **release binary in this repository** running the shipped INT8 model (`tinyaccent-extended-v4.tacc`) on CPU. Both safe Rust (`K3`) and SIMD (`K5`) produce identical predictions (`0 / 2,942` sentence differences vs v0.4.0). No benchmark text was used for training, model selection or threshold tuning.
 
 | Benchmark | Words | Word acc. [95% CI] | Heteronym acc. | Sentence EM |
 |---|---:|---|---:|---:|

@@ -10,6 +10,7 @@ fn main() {
     let model_bytes = fs::read("models/tinyaccent-extended-v4.tacc")
         .expect("run from repository root so models/tinyaccent-extended-v4.tacc is found");
     let acc = Accentuator::from_bytes(&model_bytes).expect("failed to load .tacc bundle");
+    drop(model_bytes);
 
     let sentences = [
         "Високі гори вкриті білим снігом.",

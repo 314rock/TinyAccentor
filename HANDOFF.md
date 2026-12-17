@@ -23,7 +23,7 @@ cargo build --release --locked --features simd  # recommended accelerated build 
 cargo test --release --locked                   # 10 tests (safe)
 cargo test --release --locked --features simd   # 10 tests (SIMD)
 
-# Bit-exact INT8 parity against the reference implementation
+# Exact INT8 prediction parity against the reference implementation
 ./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl
 ./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v4.tacc fixtures/stage3_extended_v4_parity_500.jsonl
 
