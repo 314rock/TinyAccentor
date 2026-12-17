@@ -63,7 +63,19 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             python -m pip install ziglang==0.17.1
           fi
-      - name: Build wheel and reference CLI
+      - name: Verify safe Rust, SIMD (AVX2 / ARM64 NEON), and INT8 parity
+        run: |
+          cargo test --release --locked
+          cargo test --release --locked --features simd
+          cargo build --release --locked --features simd --bin tinyaccent-bench
+          ./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl
+          ./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v4.tacc fixtures/stage3_extended_v4_parity_500.jsonl
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            rustup target add wasm32-unknown-unknown
+            cargo build --release --locked --target wasm32-unknown-unknown --lib
+            RUSTFLAGS="-C target-feature=+simd128" cargo build --release --locked --features simd --target wasm32-unknown-unknown --lib
+          fi
+      - name: Build SIMD wheel and safe reference CLI
         env:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: |
@@ -74,6 +86,7 @@ jobs:
           CARGO_TARGET_DIR=bindings/python/target maturin build --release --locked \
             --manifest-path bindings/python/Cargo.toml --interpreter python \
             --out dist "${platform_args[@]}"
+          # Build pure safe reference CLI so check_wheel.py also cross-checks SIMD wheel <-> safe K3 parity
           cargo build --release --locked --bin tinyaccent-cli
       - name: Test wheel on CPython 3.11
         run: python bindings/python/tests/check_wheel.py

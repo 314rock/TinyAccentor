@@ -136,6 +136,7 @@ fn main() {
         eprintln!("error: failed to load model '{}': {e}", model_path.display());
         std::process::exit(1);
     });
+    drop(model_bytes);
 
     let process_line = |line: &str, out: &mut dyn Write| -> io::Result<()> {
         if analyze {

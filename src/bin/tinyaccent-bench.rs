@@ -16,6 +16,7 @@ fn main() {
     let cmd = &args[1];
     let model_bytes = fs::read(&args[2]).expect("failed to read model");
     let acc = Accentuator::from_bytes(&model_bytes).expect("failed to load model");
+    drop(model_bytes);
 
     match cmd.as_str() {
         "parity" => {

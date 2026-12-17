@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Model** | [`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc) |
-| **Version** | 0.4.0 |
+| **Version** | 0.5.0 *(model weights unchanged from 0.4.0)* |
 | **Task** | Ukrainian lexical stress placement, including context-dependent heteronyms |
 | **Size** | 10,061,086 bytes (9.6 MiB), single file, INT8 |
 | **Runtime** | Pure safe Rust, no dependencies; native, Python, C FFI, WebAssembly |
@@ -21,7 +21,7 @@ The model gives one deterministic answer per word. Use `analyze()` to get per-wo
 
 ## Architecture
 
-Unchanged from v0.3.0 — drop-in compatible with existing Rust, C FFI, WebAssembly, and Python integrations.
+Unchanged from v0.3.0 / v0.4.0 — drop-in compatible with existing Rust, C FFI, WebAssembly, and Python integrations. In v0.5.0, INT8 weights remain compact in RAM (`i8 + scale`) and are dequantized on the fly in L1 tiles instead of expanding to permanent FP32 copies.
 
 | Stage | Component | Size |
 |---|---|---:|
@@ -48,7 +48,7 @@ Measured with this repository's release binary. Full details and comparisons (in
 | Blind audiobook (2 unseen narrators) | **96.31%** [95.73, 96.86] | 95.16% | 83.95% |
 | Mykyta dev | **97.86%** [97.43, 98.27] | 93.51% | 90.60% |
 
-Peak RAM is 52.1 MiB. p50 latency is 15.1–18.4 ms per sentence on a desktop CPU. INT8 Rust output achieves 100.0000% parity against the reference implementation (5,000/5,000 Stage 2 words; 2,134/2,134 Stage 3 tokens).
+On v0.5.0, Peak RAM (during `from_bytes`) is **26.3 MiB**, steady-state Working Set after dropping the input `.tacc` buffer is **18.1–19.1 MiB** (`16.7 MiB` idle, `13.3 MiB` private heap), and WASM linear memory is **21.9 MiB**. Cold model load is **6.5 ms**. Single-threaded CPU p50 latency is **6.5–7.6 ms** with `--features simd` (`K5`, exact `W8A32`) or **12.1–14.8 ms** in portable safe Rust (`K3`, `#![forbid(unsafe_code)]`). Both modes achieve 100.0000% parity against the reference implementation (5,000/5,000 Stage 2 words; 2,134/2,134 Stage 3 tokens; `0 / 2,942` sentence diffs vs v0.4.0).
 
 ## Limitations
 

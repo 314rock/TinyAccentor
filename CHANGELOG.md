@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+**Runtime memory & speed overhaul — zero changes to models, weights, `.tacc` format, or public APIs.** Both `tinyaccent-extended-v4.tacc` and `tinyaccent-standard-v3.tacc` from v0.4.0 remain identical (same SHA-256 checksums) and load directly with half the RAM and up to 3× faster inference.
+
+- **Compact INT8 weights in RAM (`~2×` lower Peak RAM, `~3×` lower Working Set):**
+  - Replaced permanent FP32 weight expansion across all Transformer linears, Stage 2 `QConv1d` layers, and `sub_emb` / `aff_emb` tables with compact `i8 + f32 scale` storage and on-the-fly L1 block dequantization.
+  - **Extended v4:** Peak RAM `52.1 → 26.3 MiB`; steady-state Working Set after dropping the input `.tacc` buffer is **`16.7–17.2 MiB`** idle (`13.3 MiB` private heap) and **`18.1–19.1 MiB`** after 1,026 UNLP sentences; cold `from_bytes` load `~28 → 6.5 ms`.
+  - **Standard v3:** Peak RAM `47.0 → 23.9 MiB`; steady-state Working Set **`15.5 MiB`** idle / **`17.3–17.5 MiB`** under load; cold load `5.6 ms`.
+  - **WebAssembly linear memory:** **`21.9 MiB`** (Extended v4) / **`19.3 MiB`** (Standard v3) in Node.js V8 after freeing the input `.tacc` buffer.
+- **Three-tier inference engine (zero external dependencies):**
+  - **Default (`default = []`, `#![forbid(unsafe_code)]`) — Safe `K3`:** batched `8×4` L1 block-dequant tiled GEMM + Conv1d, lazy Stage 3 execution on confident OOVs, and masked pointer head (`1.2–1.9×` faster, `0 / 5,884` sentence diffs vs v0.4.0).
+  - **`--features simd` (primary accelerated mode for CLI & Python wheels) — `K5` (`W8A32`):** exact FP32-parity block-dequant kernels for **x86-64 AVX2+FMA** (`8×8`, runtime-dispatched), **ARM64 NEON** (`8×8` `vfmaq_n_f32`), and **WASM SIMD128** (`8×4` `f32x4`), with automatic fallback to safe `K3`.
+    - Native x86-64 Extended v4 p50: UNLP `17.76 → 7.65 ms` (`2.32×`), Blind `18.39 → 6.71 ms` (`2.74×`), Mykyta `15.08 → 6.48 ms` (`2.33×`), Stage 2 OOV `8.53 → 3.29 ms` (`2.59×`); **`0 / 5,884`** sentence diffs vs v0.4.0.
+    - WASM `+simd128` Extended v4 (Node.js V8, 278 KiB `.wasm`): UNLP p50 **`13.36 ms`** (`2.50×` faster than scalar WASM), **`0 / 1,026`** diffs.
+  - **`--features simd-w8a7` (experimental opt-in) — `K6`:** x86-64 AVX2 group-32 `W8A7` integer GEMM on Stage 3 layers (`k ≥ 256`), pushing UNLP p50 to `6.65 ms` (Extended v4) / `4.32 ms` (Standard v3) with `2,134/2,134 (100.0000%)` Stage 3 parity.
+- **CLI & Python wheels:**
+  - `tinyaccent-cli` and `tinyaccent-bench` drop the raw `.tacc` byte buffer immediately after `from_bytes`.
+  - Python wheels (`0.5.0`) enable `simd` (`K5`) out of the box; CI verifies both safe `K3` and SIMD `K5` (including real ARM64 NEON `parity` / `parity3` on macOS and Windows ARM64) plus WASM SIMD128 compilation.
+
 ## 0.4.0
 
 **New models: `tinyaccent-extended-v4.tacc` (default, 9.6 MiB) and `tinyaccent-standard-v3.tacc` (8.4 MiB).** Same architecture, binary `.tacc` format, Rust/C/WASM API, and Python API as 0.3.0 — drop-in replacement (existing `v0.3.0` Python wheels load both new models without reinstalling).

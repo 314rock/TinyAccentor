@@ -3,8 +3,8 @@
 
 use crate::char_cnn::{CharStressCnn, LayerNorm1d, QConv1d, ResBlock};
 use crate::context::{
-    Backbone, BiGruLayer, GruDirWeights, LinearLayer, Ln1d, RoutingConfig, Stage3ContextualModel,
-    Stage3Vocab, TxBlock,
+    Backbone, BiGruLayer, GruDirWeights, LinearLayer, Ln1d, QEmb, RoutingConfig,
+    Stage3ContextualModel, Stage3Vocab, TxBlock, WeightStorage,
 };
 use crate::dict::{ExceptionTable, HomographTable};
 use std::collections::HashMap;
@@ -192,13 +192,16 @@ fn as_str(v: &JVal) -> Result<&str, String> {
     }
 }
 
-fn slice_i8(wbuf: &[u8], td: &TensorDesc) -> Result<Vec<i8>, String> {
+fn raw_i8_bytes<'a>(wbuf: &'a [u8], td: &TensorDesc) -> Result<&'a [u8], String> {
     if td.dtype != "int8" {
         return Err(format!("expected int8 for {}, got {}", td.name, td.dtype));
     }
-    let raw = wbuf
-        .get(td.offset..td.offset + td.nbytes)
-        .ok_or_else(|| format!("tensor {} out of bounds", td.name))?;
+    wbuf.get(td.offset..td.offset + td.nbytes)
+        .ok_or_else(|| format!("tensor {} out of bounds", td.name))
+}
+
+fn slice_i8(wbuf: &[u8], td: &TensorDesc) -> Result<Vec<i8>, String> {
+    let raw = raw_i8_bytes(wbuf, td)?;
     Ok(raw.iter().map(|&u| u as i8).collect())
 }
 
@@ -276,13 +279,48 @@ fn load_vec_f32(
     slice_f32(wbuf, td)
 }
 
+/// Load a 2D tensor `[rows, cols]` compactly as INT8 `(q, scale)` without FP32 expansion,
+/// or as FP32 fallback if stored unquantized.
+fn load_mat_storage(
+    tmap: &HashMap<String, TensorDesc>,
+    wbuf: &[u8],
+    name: &str,
+) -> Result<(WeightStorage, usize, usize), String> {
+    let q_key = format!("{name}.q");
+    if let Some(q_td) = tmap.get(&q_key) {
+        let s_td = tmap
+            .get(&format!("{name}.scale"))
+            .ok_or_else(|| format!("missing scale for {name}"))?;
+        let rows = q_td.shape[0];
+        let cols = q_td.shape[1];
+        let q = slice_i8(wbuf, q_td)?;
+        let s = slice_f32(wbuf, s_td)?;
+        Ok((WeightStorage::from_q8(q, s, cols), rows, cols))
+    } else if let Some(f_td) = tmap.get(name) {
+        let rows = f_td.shape[0];
+        let cols = f_td.shape[1];
+        Ok((WeightStorage::F32(slice_f32(wbuf, f_td)?), rows, cols))
+    } else {
+        Err(format!("missing 2D tensor {name}"))
+    }
+}
+
+fn load_qemb(
+    tmap: &HashMap<String, TensorDesc>,
+    wbuf: &[u8],
+    name: &str,
+) -> Result<QEmb, String> {
+    let (storage, rows, cols) = load_mat_storage(tmap, wbuf, name)?;
+    Ok(QEmb { rows, cols, storage })
+}
+
 fn load_linear(
     tmap: &HashMap<String, TensorDesc>,
     wbuf: &[u8],
     prefix: &str,
     has_bias: bool,
 ) -> Result<LinearLayer, String> {
-    let (w, out_dim, in_dim) = load_mat_f32(tmap, wbuf, &format!("{prefix}.weight"))?;
+    let (weight, out_dim, in_dim) = load_mat_storage(tmap, wbuf, &format!("{prefix}.weight"))?;
     let bias = if has_bias {
         Some(load_vec_f32(tmap, wbuf, &format!("{prefix}.bias"))?)
     } else {
@@ -291,7 +329,7 @@ fn load_linear(
     Ok(LinearLayer {
         out_dim,
         in_dim,
-        w,
+        weight,
         bias,
     })
 }
@@ -365,9 +403,9 @@ fn parse_stage3_section(blob: &[u8]) -> Result<Stage3ContextualModel, String> {
     let tmap = parse_tmap(root_obj)?;
     let wbuf = &blob[p_w..p_v];
 
-    let (sub_emb, _, _) = load_mat_f32(&tmap, wbuf, "sub_emb.weight")?;
+    let sub_emb = load_qemb(&tmap, wbuf, "sub_emb.weight")?;
     let sub_proj = load_linear(&tmap, wbuf, "sub_proj", false)?;
-    let (aff_emb, _, _) = load_mat_f32(&tmap, wbuf, "aff_emb.weight")?;
+    let aff_emb = load_qemb(&tmap, wbuf, "aff_emb.weight")?;
     let aff_proj = load_linear(&tmap, wbuf, "aff_proj", false)?;
     let shape_proj = load_linear(&tmap, wbuf, "shape_proj", true)?;
     let in_norm = load_ln(&tmap, wbuf, "in_norm")?;
@@ -518,8 +556,8 @@ impl Stage2Bundle {
             }
         }
 
-        let stem = QConv1d::from_q8(
-            &slice_i8(wbuf, get_td("stem.q")?)?,
+        let stem = QConv1d::from_q8_bytes(
+            raw_i8_bytes(wbuf, get_td("stem.q")?)?,
             &slice_f32(wbuf, get_td("stem.scale")?)?,
             &slice_f32(wbuf, get_td("stem.bias")?)?,
             channels,
@@ -534,8 +572,8 @@ impl Stage2Bundle {
 
         let mut blocks = Vec::with_capacity(dilations.len());
         for (idx, &dil) in dilations.iter().enumerate() {
-            let conv = QConv1d::from_q8(
-                &slice_i8(wbuf, get_td(&format!("blk{idx}.conv.q"))?)?,
+            let conv = QConv1d::from_q8_bytes(
+                raw_i8_bytes(wbuf, get_td(&format!("blk{idx}.conv.q"))?)?,
                 &slice_f32(wbuf, get_td(&format!("blk{idx}.conv.scale"))?)?,
                 &slice_f32(wbuf, get_td(&format!("blk{idx}.conv.bias"))?)?,
                 channels,

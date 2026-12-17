@@ -1,13 +1,15 @@
 //! `tinyaccent` — Ultra-compact, offline Ukrainian contextual lexical stress engine
 //! in pure Rust/WASM with zero external runtime dependencies.
 
-#![forbid(unsafe_code)]
+#![cfg_attr(not(feature = "simd"), forbid(unsafe_code))]
 
 pub mod char_cnn;
 pub mod context;
 pub mod dict;
 pub mod format;
 pub mod normalize;
+#[cfg(feature = "simd")]
+mod simd_kernels;
 
 pub use char_cnn::CharPrediction;
 pub use context::{RoutingConfig, Stage3ContextualModel};
@@ -172,6 +174,7 @@ impl Accentuator {
         opts: &Options,
         ctx_logits: Option<&[f32]>,
         routing: Option<&RoutingConfig>,
+        cached_cnn: Option<&CharPrediction>,
     ) -> (Vec<u8>, Vec<u8>, DecisionSource, u16, f32) {
         if sp.locked {
             return (sp.manual_stresses.clone(), Vec::new(), DecisionSource::ManualLocked, 0, 1.0);
@@ -267,7 +270,15 @@ impl Accentuator {
         }
 
         // Mode B: Stage 2 Char-CNN + Calibrated Stage 3 OOV/Low-Margin Fusion & Unregistered Override
-        if let Some(pred) = self.bundle.cnn.predict(&sp.norm) {
+        let owned_pred;
+        let pred_opt = match cached_cnn {
+            Some(p) => Some(p),
+            None => {
+                owned_pred = self.bundle.cnn.predict(&sp.norm);
+                owned_pred.as_ref()
+            }
+        };
+        if let Some(pred) = pred_opt {
             if let (Some(s3_l), Some(rt)) = (valid_ctx, routing) {
                 let p2 = softmax_temp(&pred.vowel_logits, rt.stage2_temp);
                 let (_, _, s2_margin_cal) = top1_and_margin(&p2);
@@ -302,36 +313,88 @@ impl Accentuator {
         (Vec::new(), Vec::new(), DecisionSource::Unstressed, 0, 0.0)
     }
 
-    fn maybe_run_context(&self, spans: &[TokenSpan]) -> (Option<Vec<Vec<f32>>>, Vec<Option<usize>>) {
+    fn maybe_run_context(
+        &self,
+        spans: &[TokenSpan],
+        opts: &Options,
+    ) -> (Option<Vec<Vec<f32>>>, Vec<Option<usize>>, Vec<Option<CharPrediction>>) {
+        let mut cached_cnn: Vec<Option<CharPrediction>> = vec![None; spans.len()];
         let Some(ref ctx) = self.bundle.context else {
-            return (None, Vec::new());
+            return (None, Vec::new(), cached_cnn);
         };
         let rt = &ctx.routing;
-        let need_ctx = if rt.unambig_override_tau <= 1.0 {
-            spans.iter().any(|sp| sp.kind == SpanKind::Word && !sp.locked && sp.vowel_count >= 2)
-        } else {
-            // Skip Stage 3 completely when every word is locked, monosyllabic, or in unambiguous FCD1 fast-path!
-            spans.iter().any(|sp| {
-                sp.kind == SpanKind::Word
-                    && !sp.locked
-                    && sp.vowel_count >= 2
-                    && (self.bundle.homographs.get(&sp.norm).is_some()
-                        || (rt.oov_ctx_lambda > 0.0
-                            && rt.oov_margin_tau > 0.0
-                            && self.bundle.exceptions.get(&sp.norm).is_none()))
-            })
-        };
-        if !need_ctx {
-            return (None, Vec::new());
+
+        // Identify exactly which spans actually require Stage 3 logits.
+        // For OOV words (when `unambig_override_tau > 1.0`), run Stage 2 CNN first and cache
+        // the result so Stage 3 is skipped completely whenever all OOV words are already confident!
+        let mut span_needs_ctx = vec![false; spans.len()];
+        let mut any_need = false;
+        let check_all = rt.unambig_override_tau <= 1.0;
+
+        for (i, sp) in spans.iter().enumerate() {
+            if sp.kind != SpanKind::Word || sp.locked || sp.vowel_count < 2 {
+                continue;
+            }
+            if check_all {
+                span_needs_ctx[i] = true;
+                any_need = true;
+                continue;
+            }
+            if self.bundle.homographs.get(&sp.norm).is_some() {
+                span_needs_ctx[i] = true;
+                any_need = true;
+                continue;
+            }
+            if self.bundle.exceptions.get(&sp.norm).is_some() {
+                continue;
+            }
+            // Hyphenated compound check: if all parts are non-empty and at least one part has >= 2 vowels
+            // (and is not an unstressed hyphen affix), resolve_word handles it via CompoundSplit without Stage 3.
+            if sp.norm.contains('-') && opts.homograph_fallback == HomographFallback::FrequencyPrior {
+                let parts: Vec<&str> = sp.norm.split('-').collect();
+                let handled_by_compound = parts.len() >= 2
+                    && parts.iter().all(|p| !p.is_empty())
+                    && parts.iter().any(|part| {
+                        let pv = part.chars().filter(|&c| is_uk_vowel(c)).count();
+                        pv >= 2 && !is_unstressed_hyphen_affix(part)
+                    });
+                if handled_by_compound {
+                    continue;
+                }
+            }
+            if rt.oov_ctx_lambda > 0.0 && rt.oov_margin_tau > 0.0 {
+                if let Some(pred) = self.bundle.cnn.predict(&sp.norm) {
+                    let p2 = softmax_temp(&pred.vowel_logits, rt.stage2_temp);
+                    let (_, _, s2_margin_cal) = top1_and_margin(&p2);
+                    if s2_margin_cal < rt.oov_margin_tau {
+                        span_needs_ctx[i] = true;
+                        any_need = true;
+                    }
+                    cached_cnn[i] = Some(pred);
+                }
+            }
         }
+
+        if !any_need {
+            return (None, Vec::new(), cached_cnn);
+        }
+
         let (ctx_toks, span_to_ctx) = build_context_tokens(spans);
-        let scores = ctx.score_tokens(&ctx_toks, &self.bundle.homographs);
-        (Some(scores), span_to_ctx)
+        let mut ctx_needed = vec![false; ctx_toks.len()];
+        for (i, &need) in span_needs_ctx.iter().enumerate() {
+            if need {
+                if let Some(ci) = span_to_ctx[i] {
+                    ctx_needed[ci] = true;
+                }
+            }
+        }
+        let scores = ctx.score_tokens_masked(&ctx_toks, &self.bundle.homographs, Some(&ctx_needed));
+        (Some(scores), span_to_ctx, cached_cnn)
     }
 
     pub fn accentuate(&self, text: &str, opts: &Options) -> String {
         let spans = tokenize_spans(text);
-        let (ctx_scores, span_to_ctx) = self.maybe_run_context(&spans);
+        let (ctx_scores, span_to_ctx, cached_cnn) = self.maybe_run_context(&spans, opts);
         let routing = self.bundle.context.as_ref().map(|c| &c.routing);
 
         let mut out = String::with_capacity(text.len() + spans.len() * 2);
@@ -342,7 +405,8 @@ impl Accentuator {
                 let s3_l = ctx_scores
                     .as_ref()
                     .and_then(|v| span_to_ctx.get(i).and_then(|&ci| ci.map(|idx| v[idx].as_slice())));
-                let (prim, sec, _, _, _) = self.resolve_word(sp, opts, s3_l, routing);
+                let (prim, sec, _, _, _) =
+                    self.resolve_word(sp, opts, s3_l, routing, cached_cnn[i].as_ref());
                 out.push_str(&render_word(&sp.clean_raw, &prim, &sec, opts));
             }
         }
@@ -351,7 +415,7 @@ impl Accentuator {
 
     pub fn analyze(&self, text: &str, opts: &Options) -> Analysis {
         let spans = tokenize_spans(text);
-        let (ctx_scores, span_to_ctx) = self.maybe_run_context(&spans);
+        let (ctx_scores, span_to_ctx, cached_cnn) = self.maybe_run_context(&spans, opts);
         let routing = self.bundle.context.as_ref().map(|c| &c.routing);
 
         let mut out = String::with_capacity(text.len() + spans.len() * 2);
@@ -363,7 +427,8 @@ impl Accentuator {
                 let s3_l = ctx_scores
                     .as_ref()
                     .and_then(|v| span_to_ctx.get(i).and_then(|&ci| ci.map(|idx| v[idx].as_slice())));
-                let (prim, sec, src, mask, conf) = self.resolve_word(sp, opts, s3_l, routing);
+                let (prim, sec, src, mask, conf) =
+                    self.resolve_word(sp, opts, s3_l, routing, cached_cnn[i].as_ref());
                 let rendered = render_word(&sp.clean_raw, &prim, &sec, opts);
                 out.push_str(&rendered);
                 tokens.push(TokenAnalysis {

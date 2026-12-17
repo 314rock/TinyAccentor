@@ -1,6 +1,6 @@
 [package]
 name = "tinyaccent"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Ultra-compact, offline Ukrainian contextual lexical stress engine in pure safe Rust/WASM with zero runtime dependencies."
@@ -23,6 +23,8 @@ path = "src/bin/tinyaccent-bench.rs"
 [features]
 default = []
 c-api = []
+simd = []
+simd-w8a7 = ["simd"]
 
 [profile.release]
 opt-level = 3

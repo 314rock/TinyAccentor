@@ -33,15 +33,18 @@ pub struct QConv1d {
     pub kernel: usize,
     pub dilation: usize,
     pub pad: usize,
-    /// Dequantized per-channel INT8 weights laid out as `[out_ch, in_ch, kernel]` (or `[out_ch, kernel, in_ch]` for fast channel-last dot!).
-    /// Storing `[out_ch, kernel, in_ch]` lets every inner dot product stride contiguously over `in_ch`!
-    pub w_oki: Vec<f32>,
+    /// Per-channel INT8 weights transposed to `[out_ch, kernel, in_ch]` for contiguous inner loops.
+    pub w_oki_q: Vec<i8>,
+    /// Per-output-channel dequantization scales `[out_ch]`.
+    pub scale: Vec<f32>,
     pub bias: Vec<f32>,
 }
 
 impl QConv1d {
-    pub fn from_q8(
-        q_oik: &[i8],
+    /// Load and transpose raw `[out_ch, in_ch, kernel]` INT8 weight bytes directly into
+    /// compact `[out_ch, kernel, in_ch]` storage without permanent FP32 dequantization.
+    pub fn from_q8_bytes(
+        raw_oik: &[u8],
         scale: &[f32],
         bias: &[f32],
         out_ch: usize,
@@ -49,17 +52,18 @@ impl QConv1d {
         kernel: usize,
         dilation: usize,
     ) -> Result<Self, String> {
-        if q_oik.len() != out_ch * in_ch * kernel || scale.len() != out_ch || bias.len() != out_ch {
+        if raw_oik.len() != out_ch * in_ch * kernel
+            || scale.len() != out_ch
+            || bias.len() != out_ch
+        {
             return Err("QConv1d shape mismatch".to_string());
         }
-        // Transpose [out_ch, in_ch, kernel] -> [out_ch, kernel, in_ch] while dequantizing
-        let mut w_oki = vec![0.0f32; out_ch * kernel * in_ch];
+        let mut w_oki_q = vec![0i8; out_ch * kernel * in_ch];
         for o in 0..out_ch {
-            let s = scale[o];
             for i in 0..in_ch {
+                let src_base = (o * in_ch + i) * kernel;
                 for k in 0..kernel {
-                    let q = q_oik[(o * in_ch + i) * kernel + k];
-                    w_oki[(o * kernel + k) * in_ch + i] = (q as f32) * s;
+                    w_oki_q[(o * kernel + k) * in_ch + i] = raw_oik[src_base + k] as i8;
                 }
             }
         }
@@ -70,7 +74,45 @@ impl QConv1d {
             kernel,
             dilation,
             pad,
-            w_oki,
+            w_oki_q,
+            scale: scale.to_vec(),
+            bias: bias.to_vec(),
+        })
+    }
+
+    pub fn from_q8(
+        q_oik: &[i8],
+        scale: &[f32],
+        bias: &[f32],
+        out_ch: usize,
+        in_ch: usize,
+        kernel: usize,
+        dilation: usize,
+    ) -> Result<Self, String> {
+        if q_oik.len() != out_ch * in_ch * kernel
+            || scale.len() != out_ch
+            || bias.len() != out_ch
+        {
+            return Err("QConv1d shape mismatch".to_string());
+        }
+        let mut w_oki_q = vec![0i8; out_ch * kernel * in_ch];
+        for o in 0..out_ch {
+            for i in 0..in_ch {
+                let src_base = (o * in_ch + i) * kernel;
+                for k in 0..kernel {
+                    w_oki_q[(o * kernel + k) * in_ch + i] = q_oik[src_base + k];
+                }
+            }
+        }
+        let pad = (kernel - 1) * dilation / 2;
+        Ok(Self {
+            out_ch,
+            in_ch,
+            kernel,
+            dilation,
+            pad,
+            w_oki_q,
+            scale: scale.to_vec(),
             bias: bias.to_vec(),
         })
     }
@@ -149,8 +191,32 @@ pub(crate) fn dot_f32(a: &[f32], b: &[f32]) -> f32 {
     sum
 }
 
+#[inline(always)]
+pub(crate) fn dot_f32_i8(a: &[f32], b: &[i8]) -> f32 {
+    let mut acc = [0.0f32; 8];
+    let mut a_chunks = a.chunks_exact(8);
+    let mut b_chunks = b.chunks_exact(8);
+    for (ac, bc) in (&mut a_chunks).zip(&mut b_chunks) {
+        acc[0] += ac[0] * (bc[0] as f32);
+        acc[1] += ac[1] * (bc[1] as f32);
+        acc[2] += ac[2] * (bc[2] as f32);
+        acc[3] += ac[3] * (bc[3] as f32);
+        acc[4] += ac[4] * (bc[4] as f32);
+        acc[5] += ac[5] * (bc[5] as f32);
+        acc[6] += ac[6] * (bc[6] as f32);
+        acc[7] += ac[7] * (bc[7] as f32);
+    }
+    let mut sum =
+        ((acc[0] + acc[1]) + (acc[2] + acc[3])) + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
+    for (&x, &y) in a_chunks.remainder().iter().zip(b_chunks.remainder().iter()) {
+        sum += x * (y as f32);
+    }
+    sum
+}
+
 /// Apply channel-last 1D conv: `input` is `[len, in_ch]`, writes `[len, out_ch]` into `out`.
-/// Processes 4 output channels together per input slice so both `input` and `w_oki` stay hot in L1!
+/// Uses on-the-fly L1 block dequantization (`8` output channels x `4` time steps) from INT8 weights
+/// so no permanent FP32 weight copy is held in RAM.
 fn conv1d_cl(conv: &QConv1d, input: &[f32], len: usize, out: &mut [f32]) {
     let in_ch = conv.in_ch;
     let out_ch = conv.out_ch;
@@ -162,33 +228,92 @@ fn conv1d_cl(conv: &QConv1d, input: &[f32], len: usize, out: &mut [f32]) {
         out[t * out_ch..(t + 1) * out_ch].copy_from_slice(&conv.bias);
     }
 
+    #[cfg(feature = "simd")]
+    if crate::simd_kernels::try_conv1d_w8a32(conv, input, len, out) {
+        return;
+    }
+
+    // Transposed [in_ch][8] L1 tile (8 KiB for in_ch=256), amortized across all `len` positions.
+    let mut stack_wt = [[0.0f32; 8]; 256];
+    let mut heap_wt;
+    let wt: &mut [[f32; 8]] = if in_ch <= 256 {
+        &mut stack_wt[..in_ch]
+    } else {
+        heap_wt = vec![[0.0f32; 8]; in_ch];
+        &mut heap_wt[..in_ch]
+    };
+
     for ki in 0..k {
         let shift = (ki * dil) as isize - pad as isize;
         let t_start = (-shift).max(0) as usize;
         let t_end = ((len as isize - shift).min(len as isize)).max(0) as usize;
         let mut o = 0usize;
-        while o + 4 <= out_ch {
-            let w0 = &conv.w_oki[((o) * k + ki) * in_ch..((o) * k + ki + 1) * in_ch];
-            let w1 = &conv.w_oki[((o + 1) * k + ki) * in_ch..((o + 1) * k + ki + 1) * in_ch];
-            let w2 = &conv.w_oki[((o + 2) * k + ki) * in_ch..((o + 2) * k + ki + 1) * in_ch];
-            let w3 = &conv.w_oki[((o + 3) * k + ki) * in_ch..((o + 3) * k + ki + 1) * in_ch];
-            for t in t_start..t_end {
-                let src_pos = (t as isize + shift) as usize;
-                let x = &input[src_pos * in_ch..(src_pos + 1) * in_ch];
-                let dst = &mut out[t * out_ch + o..t * out_ch + o + 4];
-                dst[0] += dot_f32(x, w0);
-                dst[1] += dot_f32(x, w1);
-                dst[2] += dot_f32(x, w2);
-                dst[3] += dot_f32(x, w3);
+        while o + 8 <= out_ch {
+            for r in 0..8 {
+                let s = conv.scale[o + r];
+                let src = &conv.w_oki_q[((o + r) * k + ki) * in_ch..((o + r) * k + ki + 1) * in_ch];
+                for i in 0..in_ch {
+                    wt[i][r] = (src[i] as f32) * s;
+                }
             }
-            o += 4;
+            let mut t = t_start;
+            while t + 4 <= t_end {
+                let s0 = (t as isize + shift) as usize * in_ch;
+                let x0 = &input[s0..s0 + in_ch];
+                let x1 = &input[s0 + in_ch..s0 + 2 * in_ch];
+                let x2 = &input[s0 + 2 * in_ch..s0 + 3 * in_ch];
+                let x3 = &input[s0 + 3 * in_ch..s0 + 4 * in_ch];
+                let mut c0 = [0.0f32; 8];
+                let mut c1 = [0.0f32; 8];
+                let mut c2 = [0.0f32; 8];
+                let mut c3 = [0.0f32; 8];
+                for i in 0..in_ch {
+                    let wv = &wt[i];
+                    let a0 = x0[i];
+                    let a1 = x1[i];
+                    let a2 = x2[i];
+                    let a3 = x3[i];
+                    for r in 0..8 {
+                        let wr = wv[r];
+                        c0[r] += a0 * wr;
+                        c1[r] += a1 * wr;
+                        c2[r] += a2 * wr;
+                        c3[r] += a3 * wr;
+                    }
+                }
+                for r in 0..8 {
+                    out[t * out_ch + o + r] += c0[r];
+                    out[(t + 1) * out_ch + o + r] += c1[r];
+                    out[(t + 2) * out_ch + o + r] += c2[r];
+                    out[(t + 3) * out_ch + o + r] += c3[r];
+                }
+                t += 4;
+            }
+            while t < t_end {
+                let s0 = (t as isize + shift) as usize * in_ch;
+                let x0 = &input[s0..s0 + in_ch];
+                let mut c0 = [0.0f32; 8];
+                for i in 0..in_ch {
+                    let wv = &wt[i];
+                    let a0 = x0[i];
+                    for r in 0..8 {
+                        c0[r] += a0 * wv[r];
+                    }
+                }
+                for r in 0..8 {
+                    out[t * out_ch + o + r] += c0[r];
+                }
+                t += 1;
+            }
+            o += 8;
         }
         while o < out_ch {
-            let w = &conv.w_oki[(o * k + ki) * in_ch..(o * k + ki + 1) * in_ch];
+            let s = conv.scale[o];
+            let w = &conv.w_oki_q[(o * k + ki) * in_ch..(o * k + ki + 1) * in_ch];
             for t in t_start..t_end {
                 let src_pos = (t as isize + shift) as usize;
                 let x = &input[src_pos * in_ch..(src_pos + 1) * in_ch];
-                out[t * out_ch + o] += dot_f32(x, w);
+                out[t * out_ch + o] += dot_f32_i8(x, w) * s;
             }
             o += 1;
         }

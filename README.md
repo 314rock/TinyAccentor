@@ -4,7 +4,7 @@
 
 **A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by pure safe Rust.**
 
-`9.6 MiB model` · `~52 MiB RAM` · `~15–18 ms per sentence on CPU` · `0 runtime dependencies` · `Native · Python · C FFI · WebAssembly`
+`9.6 MiB model` · `~18 MiB working set (26.3 MiB peak)` · `~6–8 ms per sentence on CPU (SIMD)` · `0 runtime dependencies` · `Native · Python · C FFI · WebAssembly`
 
 </div>
 
@@ -23,11 +23,14 @@ The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(un
 
 ## Why tinyAccent
 
-| | **tinyAccent v0.4** | AccentUK Light |
+| | **tinyAccent v0.5** | AccentUK Light |
 |---|---:|---:|
 | Model size | **9.6 MiB** | 483.7 MiB |
-| Peak RAM | **52.1 MiB** | 1,903 MiB |
-| p50 latency (CPU, per sentence) | **15–18 ms** | 106 ms |
+| Peak RAM (incl. model load) | **26.3 MiB** | 1,903 MiB |
+| Working Set (after dropping `.tacc` buffer) | **18.1–19.1 MiB** | 1,903 MiB |
+| WASM linear memory (`+simd128`) | **21.9 MiB** | — |
+| p50 latency (CPU, per sentence) | **6.5–7.6 ms** *(SIMD)* · **12.1–14.8 ms** *(safe)* | 106 ms |
+| Cold model load | **6.5 ms** | — |
 | Runtime | Rust `std` only | Python + CTranslate2 + spaCy |
 | UNLP 2025 word accuracy | **96.55%** *(p = 0.012)* | 96.09% |
 | UNLP 2025 heteronym accuracy | **86.07%** *(p = 0.021)* | 83.81% |
@@ -36,15 +39,20 @@ The whole model ships as one INT8 file and runs in pure safe Rust (`#![forbid(un
 | UNLP 2025 sentence exact match | **72.81%** | 70.57% |
 | Audiobook word accuracy (2 test sets) | **96.31% / 97.86%** *(p < 0.001)* | 95.20% / 96.14% |
 
-tinyAccent v0.4 outperforms AccentUK Light across **UNLP 2025** (all words, heteronyms, macro-F1, Custom heteronyms, and sentence exact match) and both held-out audiobook benchmarks, with a model **50× smaller** and **~37× less memory**.
+tinyAccent v0.5 outperforms AccentUK Light across **UNLP 2025** (all words, heteronyms, macro-F1, Custom heteronyms, and sentence exact match) and both held-out audiobook benchmarks, with a model **50× smaller**, **~72× less peak RAM** (`~18–19 MiB` steady-state working set), and **~14× faster** CPU inference (with `--features simd`).
 
 ## Quick start
 
 ```bash
 git clone https://github.com/314rock/TinyAccentor.git
 cd TinyAccentor
+
+# Default: portable pure safe Rust (#![forbid(unsafe_code)], K3 block-dequant)
 cargo build --release --locked
 cargo test --release --locked
+
+# Recommended for CLI / native servers: SIMD K5 (AVX2+FMA / ARM64 NEON, exact parity)
+cargo build --release --locked --features simd
 ```
 
 ### Command line
@@ -96,14 +104,14 @@ More in [`examples/`](examples/): `cargo run --release --example basic` and `--e
 
 ### Python
 
-Download the wheel for Linux (x64 or ARM64), Windows x64, or macOS ARM64 from the [Releases](https://github.com/314rock/TinyAccentor/releases) page (v0.4.0, or existing v0.3.0 wheels — the `.tacc` format and API are fully compatible without reinstalling).
+Download the wheel for Linux (x64 or ARM64), Windows x64, or macOS ARM64 from the [Releases](https://github.com/314rock/TinyAccentor/releases) page (`v0.5.0` wheels include SIMD `K5` acceleration with automatic safe fallback and load the exact same `.tacc` models without re-downloading weights).
 
-For Windows ARM64 (Snapdragon), use ARM64 CPython 3.11+. The `win_arm64` wheel is available as the `tinyaccent-windows-arm64` artifact from successful [Python wheels CI runs](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml).
+For Windows ARM64 (Snapdragon), use ARM64 CPython 3.11+. The `win_arm64` wheel is available on the Releases page and as the `tinyaccent-windows-arm64` artifact from successful [Python wheels CI runs](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml).
 
 Put the wheel and the default [`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc) model in the same directory (or pass the path to `models/tinyaccent-extended-v4.tacc`) and run:
 
 ```bash
-python -m pip install ./tinyaccent-0.4.0-cp311-abi3-win_amd64.whl
+python -m pip install ./tinyaccent-0.5.0-cp311-abi3-win_amd64.whl
 ```
 
 ```python
@@ -120,7 +128,7 @@ See the [Python build guide](bindings/python/README.md#build-and-install) to bui
 
 ## Results
 
-All numbers come from the **release binary in this repository** running the shipped INT8 model (`tinyaccent-extended-v4.tacc`) on CPU. No benchmark text was used for training, model selection or threshold tuning.
+All numbers come from the **release binary in this repository** running the shipped INT8 model (`tinyaccent-extended-v4.tacc`) on CPU. Both safe Rust (`K3`) and SIMD (`K5`) produce bit-identical predictions (`0 / 2,942` sentence differences vs v0.4.0). No benchmark text was used for training, model selection or threshold tuning.
 
 | Benchmark | Words | Word acc. [95% CI] | Heteronym acc. | Sentence EM |
 |---|---:|---|---:|---:|
@@ -147,7 +155,7 @@ text ─▶ Stage 0  Tokenizer & normalizer      keeps punctuation, case, manual
      ─▶ Stage 3  8-layer Transformer (INT8)  6.45M params, picks the reading of each homograph in context
 ```
 
-Stage 3 runs only for sentences that contain a homograph. Training combines natural Ukrainian corpora with a custom specialized dataset of 37,607 sentences covering 1,924 heteronym wordforms, strictly filtered against all evaluation benchmarks. Details: **[MODEL_CARD.md](MODEL_CARD.md)**.
+Stage 3 runs only when a sentence contains a homograph or a low-confidence OOV word. INT8 weights stay compact in RAM (`i8 + scale`) and are dequantized on the fly in small L1 tiles (`K3` safe default, `--features simd` `K5` for AVX2+FMA / ARM64 NEON / WASM SIMD128, and experimental `--features simd-w8a7` `K6` on x86-64 AVX2). Training combines natural Ukrainian corpora with a custom specialized dataset of 37,607 sentences covering 1,924 heteronym wordforms, strictly filtered against all evaluation benchmarks. Details: **[MODEL_CARD.md](MODEL_CARD.md)**.
 
 ## Models
 
@@ -156,7 +164,7 @@ Stage 3 runs only for sentences that contain a homograph. Training combines natu
 | [`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc) | 9.6 MiB | **Default.** Highest accuracy (UNLP 2025: **96.55%** word / **86.07%** heteronym / **72.38%** macro-F1). Check [the notice](THIRD_PARTY_NOTICES.md) before redistributing. |
 | [`models/tinyaccent-standard-v3.tacc`](models/tinyaccent-standard-v3.tacc) | 8.4 MiB | Open-lexicon edition built without ULIF or UberText resources (UNLP 2025: **94.83%** word / **81.21%** heteronym / **65.59%** macro-F1). |
 
-Both models are drop-in compatible with the v0.3.0 / v0.4.0 Rust library, CLI, C FFI, WASM, and Python bindings. Previous `v3`/`v2` models remain archived at tag [`v0.3.0`](https://github.com/314rock/TinyAccentor/releases/tag/v0.3.0).
+Both models are unchanged from v0.4.0 and drop-in compatible with the v0.3.0 / v0.4.0 / v0.5.0 Rust library, CLI, C FFI, WASM, and Python bindings. Previous `v3`/`v2` models remain archived at tag [`v0.3.0`](https://github.com/314rock/TinyAccentor/releases/tag/v0.3.0).
 
 SHA-256 checksums: [`models/SHA256SUMS.txt`](models/SHA256SUMS.txt).
 
