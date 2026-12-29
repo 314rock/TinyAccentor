@@ -2,9 +2,15 @@
 
 # tinyAccent
 
+[![crates.io version pending](https://img.shields.io/badge/crates.io-0.6.1%20pending-lightgrey)](#rust-library)
+[![PyPI version pending](https://img.shields.io/badge/PyPI-0.6.1%20pending-lightgrey)](#python)
+[![CI](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml/badge.svg)](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml)
+[![Engine license](https://img.shields.io/badge/engine-Apache--2.0-blue)](LICENSE)
+[![Hugging Face models](https://img.shields.io/badge/Hugging%20Face-models-yellow)](https://huggingface.co/314rock/TinyAccentor)
+
 **A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by a portable safe Rust engine with optional SIMD acceleration.**
 <br>
-*Offline inference · Zero engine dependencies*
+*Offline inference · Zero external engine dependencies · Zero Python runtime dependencies*
 
 `9.6 MiB model` · `26.3 MiB peak RAM (~18 MiB working set)` · `7.8 ms UNLP CPU p50 (SIMD)` · `Native · Python · WebAssembly`
 
@@ -100,42 +106,25 @@ All tinyAccent numbers come from the release binary in this repository (`100.000
 
 ## Quick start
 
-### CLI (Rust)
+tinyAccent uses the same native Rust engine from Python, Rust and the CLI. The portable build forbids unsafe code; optional SIMD kernels use architecture-specific unsafe intrinsics. Download a model once for offline inference.
 
-Run from the root of your v0.6.1 checkout with the v5 model files in `models/`.
+**Registry status:** The installation commands below are for the planned 0.6.1 release on PyPI and crates.io. Today you can use the [0.6.0 wheels](https://github.com/314rock/TinyAccentor/releases/tag/v0.6.0) or [build from source](#build-from-source).
 
-```bash
-# Default: portable pure safe Rust (#![forbid(unsafe_code)], K3)
-cargo build --release --locked
+### Download a model
 
-# Recommended: SIMD K5 (AVX2+FMA / ARM64 NEON, exact parity)
-cargo build --release --locked --features simd
+Save [Extended v5 (default)](https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-extended-v5.tacc) or [Standard v5](https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-standard-v5.tacc) in a local `models/` directory. Each model file is 9.6 MiB. For example, on Linux or macOS:
+
+```sh
+mkdir -p models
+curl -fL https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-extended-v5.tacc -o models/tinyaccent-extended-v5.tacc
 ```
 
-```bash
-./target/release/tinyaccent-cli "З вершини гори видно все місто."
-# З верши́ни гори́ ви́дно все мі́сто.
-
-# Use Standard v5 (Stage 3 trained without uk-stress-dataset)
-./target/release/tinyaccent-cli -m models/tinyaccent-standard-v5.tacc "Високі гори вкриті білим снігом."
-
-# TTS-friendly '+' after the stressed vowel
-./target/release/tinyaccent-cli --format plus-after "Нам не вистачає душевного тепла."
-
-# Batch file processing & per-word decision analysis
-./target/release/tinyaccent-cli -i input.txt -o output.txt
-./target/release/tinyaccent-cli --analyze "Біля вікна стоїть стіл."
-#   вікна  -> вікна́  | ContextHomograph | vowels=[1] | mask=0x0003 | conf=0.995
-```
-
-Formats: `acute` (`го́ри`, default, U+0301), `plus-after` (`го+ри`), `plus-before` (`г+ори`), `ipa` (`гˈори`).
+Compare the digest with the entry for your filename in [SHA256SUMS.txt](models/SHA256SUMS.txt). Use `sha256sum models/tinyaccent-extended-v5.tacc` on Linux, `shasum -a 256 models/tinyaccent-extended-v5.tacc` on macOS, or `Get-FileHash models/tinyaccent-extended-v5.tacc -Algorithm SHA256` in PowerShell.
 
 ### Python
 
-The [wheel workflow](.github/workflows/python-wheels.yml) targets **Linux x64/ARM64, Windows x64/ARM64, and macOS ARM64**. Wheels require CPython 3.11+ and include SIMD `K5`. Use an available wheel from [Releases](https://github.com/314rock/TinyAccentor/releases) or [build from source](bindings/python/README.md#build-and-install). The command below uses the locally built Windows x64 wheel.
-
-```bash
-python -m pip install ./dist/tinyaccent-0.6.1-cp311-abi3-win_amd64.whl
+```sh
+python -m pip install tinyaccent
 ```
 
 ```python
@@ -146,9 +135,13 @@ print(acc.accentuate("З вершини гори видно все місто.")
 # З верши́ни гори́ ви́дно все мі́сто.
 ```
 
-### Rust library & WebAssembly
+### Rust library
 
-[Add tinyAccent as a local Rust dependency](HANDOFF.md#3-integrate) before using this example in your project.
+From a Cargo project, add the dependency and use this example in `src/main.rs`.
+
+```sh
+cargo add tinyaccent
+```
 
 ```rust
 use tinyaccent::{Accentuator, Options, StressFormat};
@@ -164,7 +157,54 @@ fn main() -> Result<(), String> {
 }
 ```
 
-More examples in [`examples/`](examples/) (`basic`, `analyze`). For **WebAssembly** (`wasm32-unknown-unknown`, portable or `+simd128`), see [HANDOFF.md](HANDOFF.md#4-webassembly).
+### CLI
+
+```sh
+cargo install tinyaccent --locked --bin tinyaccent-cli
+tinyaccent-cli -m models/tinyaccent-extended-v5.tacc "З вершини гори видно все місто."
+# З верши́ни гори́ ви́дно все мі́сто.
+```
+
+Use `--format plus-after` for TTS, `--analyze` for per-word decisions or `-i input.txt -o output.txt` for batch processing.
+
+### WebAssembly
+
+In a Rust/WASM application, pass the downloaded model bytes from the host to the engine. A minimal Rust-side call is:
+
+```rust
+use tinyaccent::{Accentuator, Options};
+
+pub fn accent_once(weights: &[u8], text: &str) -> Result<String, String> {
+    let engine = Accentuator::from_bytes(weights)?;
+    Ok(engine.accentuate(text, &Options::default()))
+}
+```
+
+For repeated calls, keep the loaded engine in the wrapper. See [WebAssembly integration](HANDOFF.md#4-webassembly) for the portable and SIMD128 build commands and the JavaScript wrapper requirements.
+
+## Build from source
+
+From the repository root:
+
+```sh
+cargo build --release --locked --bin tinyaccent-cli
+./target/release/tinyaccent-cli -m models/tinyaccent-extended-v5.tacc "З вершини гори видно все місто."
+```
+
+Add `--features simd` to the build command for an accelerated CLI. To use the library from a local checkout, see the [Rust integration guide](HANDOFF.md#3-integrate).
+
+For Python, use CPython 3.11+ in a virtual environment:
+
+```sh
+python -m pip install maturin==1.16.0
+maturin build --release --locked --manifest-path bindings/python/Cargo.toml --interpreter python --out dist
+```
+
+Install the filename printed by Maturin. For example, on Windows x64:
+
+```sh
+python -m pip install ./dist/tinyaccent-0.6.1-cp311-abi3-win_amd64.whl
+```
 
 ## Models
 

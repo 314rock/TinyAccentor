@@ -6,6 +6,8 @@ Build and verify the Rust engine offline from a local checkout with Rust install
 
 Run the commands below from the root of your v0.6.1 checkout. For a published release, select its matching Git tag.
 
+For registry installation examples and model downloads, see the [quick start](README.md#quick-start). Version 0.6.1 is a packaging update for the same Extended v5 and Standard v5 weights. The engine is Apache-2.0; model provenance is documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 Keep package and model versions separate. For a new pair of models, use one generation number for both `tinyaccent-extended-vN.tacc` and `tinyaccent-standard-vN.tacc`. Update the matching Stage 3 fixtures, checksums, CLI default, examples, tests, workflow and documentation together. A runtime-only release keeps the current model filenames.
 
 ## 2. Verify
@@ -47,7 +49,7 @@ Expected parity output: `5000/5000 (100.0000%)` and `2134/2134 (100.0000%) max_l
    let acc = {
        let bytes = std::fs::read("models/tinyaccent-extended-v5.tacc")?;
        tinyaccent::Accentuator::from_bytes(&bytes)?
-   }; // raw 9.6 MiB buffer dropped -> ~17 MiB idle Working Set
+   }; // raw 9.6 MiB buffer dropped -> ~18–19 MiB steady working set
    ```
 3. Typical TTS settings:
    ```rust

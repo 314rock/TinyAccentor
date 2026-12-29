@@ -9,6 +9,8 @@ runtime dependencies. It does not include model weights or download anything.
 
 ## Install
 
+The PyPI command below applies once 0.6.1 is published. Until then, use a [release wheel](https://github.com/314rock/TinyAccentor/releases/tag/v0.6.0) or build from source.
+
 ```sh
 python -m pip install tinyaccent==0.6.1
 ```
