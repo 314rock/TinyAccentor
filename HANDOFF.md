@@ -1,20 +1,19 @@
 # Developer Guide
 
-Everything needed to receive, verify, build and integrate tinyAccent. All steps work offline.
+Build and verify the Rust engine offline from a local checkout with Rust installed.
 
 ## 1. Get the repository
 
-```bash
-git clone https://github.com/314rock/TinyAccentor.git
-cd TinyAccentor
-git checkout v0.5.0
-```
+Run the commands below from the root of your v0.6.0 checkout. For a published release, select its matching Git tag.
+
+Keep package and model versions separate. For a new pair of models, use one generation number for both `tinyaccent-extended-vN.tacc` and `tinyaccent-standard-vN.tacc`. Update the matching Stage 3 fixtures, checksums, CLI default, examples, tests, workflow and documentation together. A runtime-only release keeps the current model filenames.
 
 ## 2. Verify
 
 ```bash
 # Model checksums
-sha256sum -c models/SHA256SUMS.txt            # Linux / macOS
+(cd models && sha256sum -c SHA256SUMS.txt)  # Linux
+# (cd models && shasum -a 256 -c SHA256SUMS.txt)  # macOS
 # Get-FileHash models\*.tacc -Algorithm SHA256  (Windows PowerShell)
 
 # Build (no crates are downloaded) and test
@@ -24,8 +23,10 @@ cargo test --locked                             # 10 tests (safe)
 cargo test --locked --features simd             # 10 tests (SIMD)
 
 # Exact INT8 prediction parity against the reference implementation
-./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v4.tacc fixtures/stage2_ext_parity_5000.jsonl
-./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v4.tacc fixtures/stage3_extended_v4_parity_500.jsonl
+./target/release/tinyaccent-bench parity  models/tinyaccent-extended-v5.tacc fixtures/stage2_ext_parity_5000.jsonl
+./target/release/tinyaccent-bench parity3 models/tinyaccent-extended-v5.tacc fixtures/stage3_extended_v5_parity_500.jsonl
+./target/release/tinyaccent-bench parity  models/tinyaccent-standard-v5.tacc fixtures/stage2_ext_parity_5000.jsonl
+./target/release/tinyaccent-bench parity3 models/tinyaccent-standard-v5.tacc fixtures/stage3_standard_v5_parity_500.jsonl
 
 # Smoke test
 ./target/release/tinyaccent-cli -i fixtures/sample_ukrainian.txt
@@ -44,7 +45,7 @@ Expected parity output: `5000/5000 (100.0000%)` and `2134/2134 (100.0000%) max_l
 2. Load the model **once** at startup, drop the raw file bytes, and share `Accentuator` (`Send + Sync`):
    ```rust
    let acc = {
-       let bytes = std::fs::read("models/tinyaccent-extended-v4.tacc")?;
+       let bytes = std::fs::read("models/tinyaccent-extended-v5.tacc")?;
        tinyaccent::Accentuator::from_bytes(&bytes)?
    }; // raw 9.6 MiB buffer dropped -> ~17 MiB idle Working Set
    ```
@@ -57,13 +58,13 @@ Expected parity output: `5000/5000 (100.0000%)` and `2134/2134 (100.0000%) max_l
    };
    let stressed = acc.accentuate(sentence, &opts);
    ```
-4. **Split text into sentences** before calling `accentuate()`. Stage 3 attends over at most 64 tokens.
+4. Pass one sentence or a short pair of related sentences to `accentuate()`. Keep each window within the 64-token Stage 3 limit.
 5. Text that already carries stress (`за́мок`, `за+мок`) is never changed.
 6. For quality control, `acc.analyze()` returns the decision source and confidence for each word.
 
 ## 4. WebAssembly
 
-The default library uses only `std` and `#![forbid(unsafe_code)]`, so it builds for `wasm32-unknown-unknown` as is. For 2.5× faster browser/Node inference (~13.4 ms p50, 21.9 MiB linear memory, 0 diffs), enable `+simd128` with `--features simd`:
+Use tinyAccent as a Rust dependency in your WebAssembly project. The following commands build the core library for the portable and SIMD128 targets. The [historical WASM measurements](BENCHMARKS.md#historical-measurements-from-v050) cover the previous generation.
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -76,11 +77,13 @@ RUSTFLAGS="-C target-feature=+simd128" \
   cargo build --release --locked --features simd --target wasm32-unknown-unknown --lib
 ```
 
-Fetch the `.tacc` file as bytes in the browser, pass them to `Accentuator::from_bytes`, and free the temporary `.tacc` buffer inside a Web Worker.
+The standalone `.wasm` exports memory only. For JavaScript, expose an entry point in your Rust wrapper that loads `.tacc` bytes with `Accentuator::from_bytes` and calls `accentuate`. Reuse the loaded instance across calls. A Web Worker can keep inference off the UI thread.
+
+Native C integration also requires an application wrapper. The `c-api` feature currently defines no exported functions.
 
 ## 5. Which model?
 
-- **[`models/tinyaccent-extended-v4.tacc`](models/tinyaccent-extended-v4.tacc)** (9.6 MiB): **default** and highest accuracy across all benchmarks. Read the lexicon notice in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before redistributing.
-- **[`models/tinyaccent-standard-v3.tacc`](models/tinyaccent-standard-v3.tacc)** (8.4 MiB): open-lexicon edition built without ULIF or UberText resources.
+- **[`models/tinyaccent-extended-v5.tacc`](models/tinyaccent-extended-v5.tacc)** (9.6 MiB): **Extended v5** is the CLI default. It leads on UNLP 2025, UK-StressBench v1 and Mykyta dev heteronyms. Trained with our corpora plus `skypro1111/uk-stress-dataset` (`v1.1`). Read [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before redistributing.
+- **[`models/tinyaccent-standard-v5.tacc`](models/tinyaccent-standard-v5.tacc)** (9.6 MiB): **Standard v5** is trained without `uk-stress-dataset`. Both v5 editions use the same ULIF-derived lexicon and include UberText among the training sources.
 
-Both models are unchanged from v0.4.0 and use the same binary format and API, so you can swap them (or upgrade from v0.3.0 / v0.4.0) with zero code or model changes.
+Both v5 models use the same `.tacc` format as v0.5.0. For the previous model paths and migration details, see the [release notes](RELEASE_NOTES.md).

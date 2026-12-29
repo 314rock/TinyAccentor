@@ -30,12 +30,12 @@ building or installing an existing wheel, not installing from PyPI.
 from pathlib import Path
 from tinyaccent import Accentuator
 
-acc = Accentuator(Path("models/tinyaccent-extended-v4.tacc"))
+acc = Accentuator(Path("models/tinyaccent-extended-v5.tacc"))
 print(acc.accentuate("Високі гори вкриті білим снігом."))
 print(acc.accentuate("З вершини гори видно все місто.", format="plus-after"))
 ```
 
-Load the model once and reuse the instance. The method accepts `acute`
+To use Standard v5, pass `Path("models/tinyaccent-standard-v5.tacc")` to `Accentuator`. Load the model once and reuse the instance. The method accepts `acute`
 (default), `plus-after`, `plus-before`, and `ipa`. To normalize typographic
 apostrophes, pass `normalize_apostrophes=True`. The binding does not split
 or truncate inputs; it passes them directly to the Rust engine.

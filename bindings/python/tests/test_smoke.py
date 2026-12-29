@@ -10,7 +10,7 @@ import os
 from tinyaccent import Accentuator
 
 MODELS = Path(__file__).resolve().parents[3] / "models"
-FILES = ("tinyaccent-extended-v4.tacc", "tinyaccent-standard-v3.tacc")
+FILES = ("tinyaccent-extended-v5.tacc", "tinyaccent-standard-v5.tacc")
 FORMATS = ("acute", "plus-after", "plus-before", "ipa")
 MOUNTAINS = "Високі гори вкриті білим снігом."
 SUMMIT = "З вершини гори видно все місто."
@@ -22,10 +22,10 @@ class WheelTests(unittest.TestCase):
     def setUpClass(cls):
         cls.engines = [Accentuator(MODELS / name) for name in FILES]
 
-    def test_extended_context(self):
-        extended = self.engines[0]
-        self.assertEqual(extended.accentuate(MOUNTAINS), "Висо́кі го́ри вкри́ті бі́лим сні́гом.")
-        self.assertEqual(extended.accentuate(SUMMIT), "З верши́ни гори́ ви́дно все мі́сто.")
+    def test_extended_and_standard_context(self):
+        for engine in self.engines:
+            self.assertEqual(engine.accentuate(MOUNTAINS), "Висо́кі го́ри вкри́ті бі́лим сні́гом.")
+            self.assertEqual(engine.accentuate(SUMMIT), "З верши́ни гори́ ви́дно все мі́сто.")
 
     def test_formats(self):
         expected = ("го́ри", "го+ри", "г+ори", "гˈори")
