@@ -7,8 +7,8 @@ use std::fs;
 use tinyaccent::{Accentuator, Options, StressFormat};
 
 fn main() {
-    let model_bytes = fs::read("models/tinyaccent-extended-v4.tacc")
-        .expect("run from repository root so models/tinyaccent-extended-v4.tacc is found");
+    let model_bytes = fs::read("models/tinyaccent-extended-v5.tacc")
+        .expect("run from repository root so models/tinyaccent-extended-v5.tacc is found");
     let acc = Accentuator::from_bytes(&model_bytes).expect("failed to load .tacc bundle");
     drop(model_bytes);
 
@@ -19,8 +19,8 @@ fn main() {
         "Він підійшов до відчиненого вікна.",
         "Ця вода дуже тепла влітку.",
         "Нам не вистачає душевного тепла.",
-        "У моєї бабусі було два роки відпочинку.",
-        "Минули довгі роки наполегливої праці.",
+        "На високій скелі стоїть старовинний замок.",
+        "Він повісив на ворота новий замок.",
     ];
 
     let opts = Options::default();

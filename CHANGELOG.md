@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+**Extended v5 and Standard v5** introduce a shared model generation number. Both use the Extended v4 lexicon and Stage 2 CNN with new Stage 3 weights. Each INT8 model is 9.6 MiB. The Rust and Python APIs and the `.tacc` format remain compatible with v0.5.0. See the [release notes](RELEASE_NOTES.md) for upgrade paths and model checksums.
+
+- **Extended v4 → Extended v5** (CLI default). UNLP Clean macro-F1 rose from 72.38% to **84.79%**. Official macro-F1 rose from 66.06% to **79.27%**. Clean word accuracy on the Custom subset rose from 90.86% to **95.78%**. UK-StressBench v1 composite reached **91.55%**.
+- **Standard v3 → Standard v5**. UNLP Clean macro-F1 rose from 65.59% to **80.03%**. Official macro-F1 rose from 57.27% to **73.24%**. UK-StressBench v1 composite reached **83.69%**. Model size grew from 8.4 to 9.6 MiB.
+- **Data sources.** Standard v5 now uses ULIF-derived resources and UberText. Only Extended v5 uses `uk-stress-dataset` in Stage 3 training. [Model sources](THIRD_PARTY_NOTICES.md)
+- **Audiobooks.** Blind heteronym accuracy fell from 95.16% to 92.47% for Extended and from 93.55% to 93.01% for Standard. Mykyta dev heteronym accuracy rose from 93.51% to 95.68% for Extended and from 90.27% to 95.14% for Standard. [Full comparisons](BENCHMARKS.md#changes-since-v050)
+- **Verification.** Added a Stage 3 reference fixture for each model and extended the Python wheel workflow to check Stage 2 and Stage 3 for both editions.
+
 ## 0.5.0
 
 **Runtime memory & speed overhaul — zero changes to models, weights, `.tacc` format, or public APIs.** Both `tinyaccent-extended-v4.tacc` and `tinyaccent-standard-v3.tacc` from v0.4.0 remain identical (same SHA-256 checksums) and load directly with half the RAM and up to 3× faster inference.
