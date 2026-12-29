@@ -4,7 +4,9 @@ version = "0.6.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Ultra-compact, offline Ukrainian contextual lexical stress engine in pure safe Rust/WASM with zero runtime dependencies."
-readme = "README.md"
+readme = "README-crate.md"
+repository = "https://github.com/314rock/TinyAccentor"
+include = ["src/**", "examples/**", "Cargo.toml", "Cargo.lock", "README-crate.md", "LICENSE"]
 keywords = ["ukrainian", "nlp", "tts", "stress", "accentuation"]
 categories = ["text-processing", "wasm", "science"]
 
