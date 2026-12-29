@@ -4,7 +4,7 @@ Build and verify the Rust engine offline from a local checkout with Rust install
 
 ## 1. Get the repository
 
-Run the commands below from the root of your v0.6.0 checkout. For a published release, select its matching Git tag.
+Run the commands below from the root of your v0.6.1 checkout. For a published release, select its matching Git tag.
 
 Keep package and model versions separate. For a new pair of models, use one generation number for both `tinyaccent-extended-vN.tacc` and `tinyaccent-standard-vN.tacc`. Update the matching Stage 3 fixtures, checksums, CLI default, examples, tests, workflow and documentation together. A runtime-only release keeps the current model filenames.
 

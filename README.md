@@ -2,7 +2,7 @@
 
 # tinyAccent
 
-**A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by pure safe Rust (optional SIMD).**
+**A Ukrainian neural stress prediction model trained from scratch, with state-of-the-art competitive accuracy in just 9.6 MiB. Powered by a portable safe Rust engine with optional SIMD acceleration.**
 <br>
 *Offline inference · Zero engine dependencies*
 
@@ -102,7 +102,7 @@ All tinyAccent numbers come from the release binary in this repository (`100.000
 
 ### CLI (Rust)
 
-Run from the root of your v0.6.0 checkout with the v5 model files in `models/`.
+Run from the root of your v0.6.1 checkout with the v5 model files in `models/`.
 
 ```bash
 # Default: portable pure safe Rust (#![forbid(unsafe_code)], K3)
@@ -135,7 +135,7 @@ Formats: `acute` (`го́ри`, default, U+0301), `plus-after` (`го+ри`), `p
 The [wheel workflow](.github/workflows/python-wheels.yml) targets **Linux x64/ARM64, Windows x64/ARM64, and macOS ARM64**. Wheels require CPython 3.11+ and include SIMD `K5`. Use an available wheel from [Releases](https://github.com/314rock/TinyAccentor/releases) or [build from source](bindings/python/README.md#build-and-install). The command below uses the locally built Windows x64 wheel.
 
 ```bash
-python -m pip install ./dist/tinyaccent-0.6.0-cp311-abi3-win_amd64.whl
+python -m pip install ./dist/tinyaccent-0.6.1-cp311-abi3-win_amd64.whl
 ```
 
 ```python

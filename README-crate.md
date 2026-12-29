@@ -6,7 +6,7 @@ case and manual stress marks. Enable the optional `simd` feature for accelerated
 ## Rust library
 
 ```sh
-cargo add tinyaccent@0.6.0
+cargo add tinyaccent@0.6.1
 ```
 
 Download [Extended v5](https://huggingface.co/314rock/TinyAccentor/resolve/main/tinyaccent-extended-v5.tacc)
@@ -28,7 +28,7 @@ fn main() -> Result<(), String> {
 ## Command line
 
 ```sh
-cargo install tinyaccent --version 0.6.0 --locked --bin tinyaccent-cli
+cargo install tinyaccent --version 0.6.1 --locked --bin tinyaccent-cli
 tinyaccent-cli -m tinyaccent-extended-v5.tacc "З вершини гори видно все місто."
 ```
 

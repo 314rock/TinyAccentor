@@ -139,7 +139,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
     needs: [wheel, sdist]
     runs-on: ubuntu-24.04
     environment: pypi
@@ -152,4 +152,16 @@ jobs:
           pattern: tinyaccent-*
           path: dist
           merge-multiple: true
+      - name: Check distribution versions against the release tag
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          tag = os.environ["GITHUB_REF_NAME"]
+          version = tag.removeprefix("v")
+          files = list(Path("dist").iterdir())
+          wheels = [p for p in files if p.name.startswith(f"tinyaccent-{version}-") and p.suffix == ".whl"]
+          if len(files) != 6 or len(wheels) != 5 or not Path(f"dist/tinyaccent-{version}.tar.gz").is_file():
+              raise SystemExit(f"Unexpected distributions for {tag}")
+          PY
       - uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0

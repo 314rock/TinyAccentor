@@ -10,7 +10,7 @@ runtime dependencies. It does not include model weights or download anything.
 ## Install
 
 ```sh
-python -m pip install tinyaccent==0.6.0
+python -m pip install tinyaccent==0.6.1
 ```
 
 Use a wheel for CPython 3.11+ on Linux x64/ARM64, Windows x64/ARM64 or macOS ARM64.
