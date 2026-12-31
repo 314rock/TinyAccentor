@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+Registry packaging for the Rust engine and Python bindings. The engine and the Extended v5 and Standard v5 weights are identical to 0.6.0. Download either model separately from [Hugging Face](https://huggingface.co/314rock/TinyAccentor).
+
 ## 0.6.0
 
 **Extended v5 and Standard v5** introduce a shared model generation number. Both use the Extended v4 lexicon and Stage 2 CNN with new Stage 3 weights. Each INT8 model is 9.6 MiB. The Rust and Python APIs and the `.tacc` format remain compatible with v0.5.0. See the [release notes](RELEASE_NOTES.md) for upgrade paths and model checksums.
