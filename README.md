@@ -2,8 +2,8 @@
 
 # tinyAccent
 
-[![crates.io version pending](https://img.shields.io/badge/crates.io-0.6.1%20pending-lightgrey)](#rust-library)
-[![PyPI version pending](https://img.shields.io/badge/PyPI-0.6.1%20pending-lightgrey)](#python)
+[![crates.io version](https://img.shields.io/crates/v/tinyaccent?label=crates.io)](#rust-library)
+[![PyPI version](https://img.shields.io/pypi/v/tinyaccent?label=PyPI)](#python)
 [![CI](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml/badge.svg)](https://github.com/314rock/TinyAccentor/actions/workflows/python-wheels.yml)
 [![Engine license](https://img.shields.io/badge/engine-Apache--2.0-blue)](LICENSE)
 [![Hugging Face models](https://img.shields.io/badge/Hugging%20Face-models-yellow)](https://huggingface.co/314rock/TinyAccentor)
@@ -108,7 +108,7 @@ All tinyAccent numbers come from the release binary in this repository (`100.000
 
 tinyAccent uses the same native Rust engine from Python, Rust and the CLI. The portable build forbids unsafe code; optional SIMD kernels use architecture-specific unsafe intrinsics. Download a model once for offline inference.
 
-**Registry status:** The installation commands below are for the planned 0.6.1 release on PyPI and crates.io. Today you can use the [0.6.0 wheels](https://github.com/314rock/TinyAccentor/releases/tag/v0.6.0) or [build from source](#build-from-source).
+**Registry status:** The version badges show the latest package available in each registry. If a package is unavailable, use the [0.6.0 wheels](https://github.com/314rock/TinyAccentor/releases/tag/v0.6.0) or [build from source](#build-from-source).
 
 ### Download a model
 
